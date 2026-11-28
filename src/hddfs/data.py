@@ -20,12 +20,29 @@ class Dataset:
         assert len(self.feature_names) == self.X.shape[1], "one name per column"
 
 
-def load_dataset(path: str = "data/processed/drives.parquet") -> Dataset:
-    """Load the processed one-row-per-drive table built by scripts/build_dataset.py.
+ID_COLUMNS = ["serial_number", "model", "date", "label"]
 
-    TODO(Bima): read the parquet, return a Dataset. See docs/prd/bima-data.md.
+
+def load_dataset(path: str = "data/processed/drives.parquet") -> Dataset:
+    """Load the one-row-per-drive table built by scripts/build_dataset.py.
+
+    Every column that is not an id column (serial_number, model, date, label) is a SMART feature.
+    The data card written next to it (`<path minus .parquet>.meta.json`) becomes `Dataset.meta`.
     """
-    raise NotImplementedError("TODO(Bima): implement load_dataset")
+    import json
+    from pathlib import Path
+
+    import pandas as pd
+
+    df = pd.read_parquet(path)
+    features = [c for c in df.columns if c not in ID_COLUMNS]
+    meta_path = Path(path).with_suffix(".meta.json")
+    meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+    meta.setdefault("source", str(path))
+    X = df[features].to_numpy(dtype=np.float64)
+    if np.isnan(X).any():
+        raise ValueError(f"{path} contains NaNs; rebuild it with scripts/build_dataset.py")
+    return Dataset(X=X, y=df["label"].to_numpy(dtype=int), feature_names=features, meta=meta)
 
 
 def make_synthetic_dataset(

@@ -44,30 +44,32 @@ drives ourselves, so our numbers will differ. Be honest about the gap in the sli
 
 The replication is the graded core. The extension is the bonus; do not let it endanger the replication.
 
-## Pipeline (who owns each box)
+## Pipeline
 
 ```
-Backblaze CSVs -> [Bima] build_dataset -> Dataset(X, y, feature_names)
-                                              |
-                       [Nabil] fitness_fn(mask) -> float (lower better)
-                                              |
-        [Nabil] GA   [Ray] GWO   [Nafi] PSO   (random search baseline)  -> best_mask
-                                              |
-              [Nazwar] significance prune -> final_mask
-                                              |
-              [Nazwar] NB / SVM, 3-fold CV -> accuracy, FPR, FDR
-                                              |
-              [Ray] 30-seed runs, convergence plots, timing -> results/
+Backblaze CSVs -> build_dataset -> Dataset(X, y, feature_names)
+                                      |
+                 fitness_fn(mask) -> float (lower better)
+                                      |
+        GA   GWO   PSO   (random search baseline)  -> best_mask
+                                      |
+              significance prune -> final_mask
+                                      |
+              NB / SVM, 3-fold CV -> accuracy, FPR, FDR
+                                      |
+              30-seed runs, convergence plots, timing -> results/
 ```
+
+Plain-words explanation of every box: `03-how-it-works.md`. Results and differences from the paper: `05-findings.md`.
 
 ## Methodological cautions (put these in the slides)
 
 - **Leakage.** If feature selection sees the whole dataset and cross-validation comes after, the CV scores are
   optimistic. It is unclear from what we read whether the paper selects inside or outside the folds. For our own
-  numbers, run selection on the training split only (Nazwar's `evaluate` supports this). If time allows, also report
+  numbers, run selection on the training split only (`evaluate.cross_validate(select_inside_folds=...)` supports this). If time allows, also report
   the "select on everything" number so it can be compared with the paper.
 - **Which day's row per drive.** A drive's last snapshot before failure is far easier to classify than one from weeks
-  earlier. Whatever Bima chooses must be written down, because it changes how impressive the result is.
+  earlier. Whatever we choose must be written down (we use the failure day; see `04-data.md`), because it changes how impressive the result is.
 - **Attribute count.** The paper says 42 attributes. Backblaze's files expose raw and normalized values for many SMART
   stats, so reaching exactly 42 may not be possible. Use a consistent set, document it, and do not hardcode 42 anywhere
   in the code: use `X.shape[1]`.

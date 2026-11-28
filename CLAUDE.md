@@ -1,31 +1,27 @@
 # CLAUDE.md (context for Claude Code)
 
-You are helping one member of a 5-person student team on a Machine Learning final project. Read these in order
-before writing code: `docs/00-overview.md`, `docs/01-interface-spec.md`, then the PRD for the person you are
-helping (`docs/prd/<name>-*.md`). Ask which person you are working for if it is not obvious.
+ML final project: replicate a GA feature-selection paper for HDD failure prediction on Backblaze data, then extend it
+with PSO and GWO. Built by Nafi with Claude. Read `README.md`, then `docs/03-how-it-works.md` and `docs/05-findings.md`.
 
 ## Ground rules
 
-- **The interface in `docs/01-interface-spec.md` is the contract.** Do not change function signatures, return
-  types, or the meaning of fitness values. If you believe the contract is wrong, stop and tell the user so they
-  can raise it with Nafi; do not silently diverge.
-- Only edit files your PRD says you own. Other people's modules are stubs that raise `NotImplementedError`
-  until they finish; code against the interface, not against their internals.
-- Develop against `make_synthetic_dataset()` first; switch to the real dataset when Bima's pipeline lands.
+- `docs/01-interface-spec.md` is the contract between modules; if a signature changes, update it in the same change.
+- Fitness is **minimized** everywhere. Masks are bool arrays of length `X.shape[1]`; never hardcode the feature count.
 - Everything stochastic takes a `seed`. Same seed, same result.
-- Fitness is **minimized** everywhere (lower is better), matching the case-study paper.
-- Every public function gets a docstring and at least one test in `tests/`. Run `pytest` before finishing.
-- Prefer small, readable NumPy / scikit-learn code. The team has to be able to explain every line at the demo.
-- The two papers are the source of truth for algorithm details. When a PRD says "check the paper", read the PDF
-  in `papers/` (the user will put it there) instead of guessing. If a detail is genuinely unspecified, pick a
-  sensible option and record it in your slides section under "Assumptions".
+- The paper PDF in `papers/` is the source of truth for the replication. Anything the paper does not specify is an
+  assumption and must be listed in `docs/05-findings.md`.
+- Keep `docs/05-findings.md` current with results; the docs must explain the project without reading the code.
+- Prefer small, readable NumPy / scikit-learn code: every line has to be explainable at the demo.
+- Every public function gets a docstring and a test. Run `pytest` before finishing.
+- Nafi does the commits and pushes: show the git command instead of committing.
 - No time estimates or schedules in docs.
 
 ## Commands
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[dev,data]"
 pytest
-python experiments/run_replication.py --synthetic
-python experiments/run_extension.py --synthetic
+python scripts/build_dataset.py                    # needs data/raw/2015/*.csv, see docs/04-data.md
+python experiments/run_replication.py [--synthetic] [--raw-fitness] [--optimizer ga|pso|gwo|random]
+python experiments/run_extension.py [--synthetic]
 ```

@@ -1,13 +1,13 @@
 # 01 - Interface spec (the contract)
 
-If this document and a PRD disagree, this document wins. Changes go through Nafi.
+The function signatures every module follows. If you change one, update this file in the same commit.
 
 Conventions: `X` is `np.ndarray` of shape `(n_samples, n_features)`, `float64`. `y` is `np.ndarray` of shape
 `(n_samples,)`, `int`, **1 = failed drive, 0 = healthy drive**. A **mask** is a `np.ndarray` of dtype `bool` and shape
 `(n_features,)`; `True` means the feature is kept. Never hardcode the feature count; use `X.shape[1]`.
 All randomness takes an integer `seed`.
 
-## data.py (owner: Bima)
+## data.py
 
 ```python
 @dataclass
@@ -22,22 +22,23 @@ def make_synthetic_dataset(n_samples: int = 600, n_features: int = 42, n_informa
                            failed_fraction: float = 0.27, seed: int = 0) -> Dataset: ...   # already implemented
 ```
 
-`make_synthetic_dataset` exists so everyone can develop before the real data lands. The real `load_dataset` must
-return the same `Dataset` shape.
+`make_synthetic_dataset` gives fake data for tests and quick runs. `load_dataset` reads the table built by
+`scripts/build_dataset.py` and its data card (`drives.meta.json`) into `meta`.
 
-## fitness.py (owner: Nabil)
+## fitness.py
 
 ```python
 FitnessFn = Callable[[np.ndarray], float]    # mask -> scalar, LOWER IS BETTER
 
-def make_fitness(X: np.ndarray, y: np.ndarray) -> FitnessFn: ...
+def make_fitness(X: np.ndarray, y: np.ndarray, standardize: bool = True) -> FitnessFn: ...
 ```
 
 Rules for the returned function: an all-`False` mask returns `float("inf")`. It is deterministic (no randomness).
 It must not mutate `X`, `y`, or the mask. The value is the paper's ratio: average class compactness divided by average
-class separability, computed on the selected columns only (after feature standardization; document the choice).
+class separability, computed on the selected columns only. `standardize=True` z-scores features first (our default);
+`False` is the paper-literal version.
 
-## optimizers/ (owners: Nabil GA, Ray GWO, Nafi PSO; RandomSearch is already done)
+## optimizers/
 
 ```python
 @dataclass
@@ -62,7 +63,7 @@ Rules:
 - GWO and PSO are continuous algorithms. Keep positions continuous internally and convert to a mask with a
   transfer function (e.g. sigmoid then a random threshold) when calling `fitness_fn`. Document the choice.
 
-## significance.py (owner: Nazwar)
+## significance.py
 
 ```python
 def significance_scores(X: np.ndarray, y: np.ndarray, mask: np.ndarray) -> np.ndarray:
@@ -72,24 +73,25 @@ def prune_by_significance(mask: np.ndarray, scores: np.ndarray, threshold: float
     """Return a new mask with low-score features switched off. Never returns an all-False mask."""
 ```
 
-## models.py (owner: Nazwar)
+## models.py
 
 ```python
 def make_model(name: str):   # name in {"nb", "svm"}; returns an unfitted sklearn estimator (or Pipeline)
 ```
 
-## evaluate.py (owner: Nazwar)
+## evaluate.py
 
 ```python
 def cross_validate(model_name: str, X, y, mask, n_splits: int = 3, seed: int = 0,
-                   select_inside_folds=None) -> dict:
+                   select_inside_folds=None, n_repeats: int = 1) -> dict:
     """Stratified k-fold. Returns {"accuracy","fpr","fdr"} (means) and {"accuracy_std","fpr_std","fdr_std"}.
     FPR = FP / (FP + TN) over healthy drives. FDR = TP / (TP + FN) over failed drives.
     `select_inside_folds`: optional callable (X_train, y_train) -> mask used instead of `mask`, so
-    selection can be re-run on each training split to avoid leakage."""
+    selection can be re-run on each training split to avoid leakage. `n_repeats`: repeated k-fold (paper: 10).
+    Also returns "n_features" (mean selected features over folds)."""
 ```
 
-## timing.py (owner: Ray)
+## timing.py
 
 ```python
 def measure_inference(model_name: str, X, y, mask, repeats: int = 30) -> dict:
@@ -97,7 +99,7 @@ def measure_inference(model_name: str, X, y, mask, repeats: int = 30) -> dict:
     Returns {"us_per_sample": float, "model_bytes": int, "n_features": int}."""
 ```
 
-## experiments/ (owners: Nafi wires, Ray extends)
+## experiments/
 
 - `run_replication.py`: GA -> significance prune -> NB/SVM CV; prints a table: all features vs GA vs GA+tier 2.
 - `run_extension.py`: every optimizer x 30 seeds; writes `results/extension.json`, convergence + comparison plots,
