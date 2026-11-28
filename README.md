@@ -33,8 +33,8 @@ and then compare the GA against two other metaheuristics (Grey Wolf Optimizer an
 |---|---|
 | 1. Algorithms (fitness, GA, PSO, GWO, significance, NB/SVM, CV, timing) | done, tested |
 | 2. Real data (Backblaze Jan-Sep 2015 -> 2,061 drives) | done |
-| 3. Replication on real data | runs; key finding in `docs/05-findings.md` |
-| 4. Extension (all optimizers x 30 seeds, plots, timing) | next |
+| 3. Replication on real data | done; results and the key finding in `docs/05-findings.md` |
+| 4. Extension (2 fitness functions x 4 optimizers x 30 seeds, plots, timing) | done; `docs/05-findings.md` sections 4-5 |
 | 5. Slides | later |
 
 ## Run it
@@ -42,11 +42,12 @@ and then compare the GA against two other metaheuristics (Grey Wolf Optimizer an
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,data]"
-pytest                                             # 22 tests, a few seconds
+pytest                                             # 26 tests, ~10 seconds
 
 python experiments/run_replication.py --synthetic  # fake data, no download needed
 python experiments/run_replication.py              # real data (build it first, see docs/04-data.md)
 python experiments/run_extension.py --synthetic
+python experiments/run_extension.py              # real data, 240 runs, ~1.5 min on 4 cores
 ```
 
 Building the real table needs ~850 MB download and ~4 GB disk; the exact commands are in `docs/04-data.md`.

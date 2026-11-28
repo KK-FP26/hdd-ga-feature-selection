@@ -27,3 +27,13 @@ def test_load_dataset_tiny_fixture(tmp_path):
     assert ds.y.tolist() == [1, 0, 0]
     assert ds.meta["n_failed"] == 1
     assert not np.isnan(ds.X).any()
+
+
+def test_pretty_name():
+    from hddfs.data import pretty_name
+
+    assert pretty_name("smart_187_raw") == "#187 Reported Uncorrectable"
+    assert pretty_name("smart_2_raw") == "#2"
+    assert pretty_name("smart_0") == "#0"
+    assert pretty_name("smart_3") == "#3"  # synthetic column index, not SMART id 3
+    assert pretty_name("other") == "other"

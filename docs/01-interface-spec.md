@@ -30,7 +30,8 @@ def make_synthetic_dataset(n_samples: int = 600, n_features: int = 42, n_informa
 ```python
 FitnessFn = Callable[[np.ndarray], float]    # mask -> scalar, LOWER IS BETTER
 
-def make_fitness(X: np.ndarray, y: np.ndarray, standardize: bool = True) -> FitnessFn: ...
+def make_fitness(X: np.ndarray, y: np.ndarray, standardize: bool = True) -> FitnessFn: ...           # paper
+def make_wrapper_fitness(X, y, alpha: float = 0.99, n_splits: int = 3, seed: int = 0) -> FitnessFn: ...  # extension
 ```
 
 Rules for the returned function: an all-`False` mask returns `float("inf")`. It is deterministic (no randomness).

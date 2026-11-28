@@ -35,6 +35,22 @@ Distances are Euclidean. By default we z-score every feature first (subtract mea
 counter in the billions does not drown out temperature; the paper does not mention scaling, so `standardize=False`
 gives the literal version. An empty mask gets fitness infinity.
 
+## Extension: the classifier fitness (`make_wrapper_fitness` in `src/hddfs/fitness.py`)
+
+The paper's fitness turns out to prefer a single feature (see `05-findings.md`), so for the optimizer comparison we add a
+second fitness that asks the question we actually care about, "how well does Naive Bayes detect failures with these features?":
+
+`fitness = 0.99 x balanced error + 0.01 x (features kept / all features)`
+
+- **balanced error** = 1 - (FDR + (1 - FPR)) / 2 of our Naive Bayes, measured with an inner 3-fold cross-validation on
+  the drives the optimizer is allowed to see. "Balanced" because only ~27% of drives failed: plain error would reward a
+  model that calls every drive healthy.
+- the small **size term** breaks ties in favour of fewer features. This weighting (0.99 / 0.01) is the one used by
+  Emary et al. 2016 for binary GWO feature selection.
+
+It is fast because Naive Bayes treats features independently: we precompute every drive's per-feature evidence once, and
+scoring a mask is one matrix multiplication. A test checks it gives exactly the same predictions as the real model.
+
 ## Tier 1: the optimizers (`src/hddfs/optimizers/`)
 
 All four get the same budget: **100 candidates x 80 iterations** (the paper's GA settings), the same fitness, and a
@@ -117,4 +133,7 @@ size in bytes.
 
 - `scripts/build_dataset.py`: Backblaze CSVs -> `data/processed/drives.parquet` + a data card. See `04-data.md`.
 - `experiments/run_replication.py`: GA -> tier 2 -> NB/SVM, both protocols; prints tables, saves `results/*.json`.
-- `experiments/run_extension.py`: every optimizer x 30 seeds; saves `results/extension.json` (plots coming in phase 4).
+- `experiments/run_extension.py`: both fitness functions x every optimizer x 30 seeds. Drives are split once into 2/3
+  "selection" drives (the only ones optimizers see) and 1/3 "test" drives; each run's mask is scored on the test drives
+  with NB and SVM. Saves `results/extension.json` and the plots.
+- `experiments/make_plots.py`: redraws the plots from `results/extension.json` without re-running anything.

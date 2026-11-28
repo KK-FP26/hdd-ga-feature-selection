@@ -27,6 +27,8 @@ from hddfs.significance import prune_by_significance, significance_scores
 # 0.5 = "the feature puts failed drives on the failed side more often than not" (our assumption).
 SIG_THRESHOLD = 0.5
 N_REPEATS = 10  # paper Table 3: 3 folds, 10 test iterations
+PAPER_GA_IDS = [3, 4, 7, 10, 12, 187, 189, 193, 194, 197, 198, 199]  # paper Table 1
+PAPER_FINAL_IDS = [4, 7, 12, 189, 193, 194, 197, 198, 199]          # paper Table 2
 
 
 def select(X, y, optimizer: str, seed: int, standardize: bool):
@@ -61,6 +63,10 @@ def main() -> None:
         f"{args.optimizer} ({int(tier1.sum())})": tier1,
         f"{args.optimizer}+tier2 ({int(final.sum())})": final,
     }
+    if not args.synthetic:  # the paper's own lists, applied to our data
+        for label, ids in (("paper GA", PAPER_GA_IDS), ("paper final", PAPER_FINAL_IDS)):
+            m = np.array([int(n.split("_")[1]) in ids for n in names])
+            masks[f"{label} ({int(m.sum())})"] = m
     rows = []
     header = f"{'features':<20}{'model':<6}{'accuracy':>10}{'FPR':>8}{'FDR':>8}"
     print(f"\npaper-style (selection on all data), 3-fold x {N_REPEATS}\n{header}")

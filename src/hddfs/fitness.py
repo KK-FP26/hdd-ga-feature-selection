@@ -65,3 +65,54 @@ def make_fitness(X: np.ndarray, y: np.ndarray, standardize: bool = True) -> Fitn
         return compact / sep
 
     return fitness
+
+
+def make_wrapper_fitness(X: np.ndarray, y: np.ndarray, alpha: float = 0.99, n_splits: int = 3, seed: int = 0) -> FitnessFn:
+    """Classifier-based fitness for the extension (the form used by Emary et al. 2016). LOWER IS BETTER.
+
+        fitness(mask) = alpha * balanced_error + (1 - alpha) * (features kept / all features)
+
+    balanced_error = 1 - (FDR + (1 - FPR)) / 2 of our Naive Bayes ("nb" in models.py), averaged over an inner stratified
+    `n_splits`-fold CV on the X given. Balanced (not plain) error, because failed drives are the minority and plain error
+    would reward a model that calls everything healthy.
+
+    Speed trick: Naive Bayes scores each feature independently, so per fold we precompute, for every validation drive and
+    every feature, log P(bin | failed) - log P(bin | healthy). The model's decision for any mask is then one matrix-vector
+    product. It gives exactly the predictions of make_model("nb") trained on the fold (checked in tests/test_fitness.py).
+    """
+    from sklearn.model_selection import StratifiedKFold
+
+    from .models import NB_BINS, make_model
+
+    X = np.asarray(X, dtype=np.float64)
+    y = np.asarray(y).astype(int)
+    d = X.shape[1]
+    folds = []
+    for tr, va in StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed).split(X, y):
+        disc = make_model("nb").named_steps["bin"].fit(X[tr])  # same binning as the real model, fit on the fold's train part
+        b_tr = disc.transform(X[tr]).astype(int)
+        b_va = disc.transform(X[va]).astype(int)
+        logp = np.empty((2, d, NB_BINS))
+        for c in (0, 1):
+            bc = b_tr[y[tr] == c]
+            counts = np.stack([np.bincount(bc[:, j], minlength=NB_BINS) for j in range(d)])
+            logp[c] = np.log((counts + 1.0) / (len(bc) + NB_BINS))  # Laplace smoothing, = CategoricalNB(alpha=1)
+        cols = np.arange(d)
+        llr = logp[1][cols, b_va] - logp[0][cols, b_va]  # (n_val, d): evidence for "failed", per feature
+        prior = np.log(np.mean(y[tr] == 1)) - np.log(np.mean(y[tr] == 0))
+        folds.append((llr, prior, y[va] == 1))
+
+    def fitness(mask: np.ndarray) -> float:
+        mask = np.asarray(mask, dtype=bool)
+        if not mask.any():
+            return float("inf")
+        m = mask.astype(np.float64)
+        errs = []
+        for llr, prior, is_failed in folds:
+            pred = llr @ m + prior > 0  # ties go to "healthy", as sklearn's argmax does
+            fdr = pred[is_failed].mean()
+            fpr = pred[~is_failed].mean()
+            errs.append(1.0 - (fdr + 1.0 - fpr) / 2.0)
+        return alpha * float(np.mean(errs)) + (1.0 - alpha) * mask.sum() / d
+
+    return fitness

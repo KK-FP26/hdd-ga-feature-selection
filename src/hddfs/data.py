@@ -76,3 +76,24 @@ def make_synthetic_dataset(
         "seed": seed,
     }
     return Dataset(X=X.astype(np.float64), y=y, feature_names=names, meta=meta)
+
+
+SMART_NAMES = {
+    1: "Read Error Rate", 3: "Spin-Up Time", 4: "Start/Stop Count", 5: "Reallocated Sectors", 7: "Seek Error Rate",
+    9: "Power-On Hours", 10: "Spin Retry Count", 12: "Power Cycle Count", 183: "SATA Downshift Errors",
+    184: "End-to-End Error", 187: "Reported Uncorrectable", 188: "Command Timeout", 189: "High Fly Writes",
+    190: "Airflow Temperature", 191: "G-Sense Error Rate", 192: "Power-off Retract Count", 193: "Load/Unload Cycles",
+    194: "Temperature", 197: "Current Pending Sectors", 198: "Uncorrectable Sectors", 199: "UltraDMA CRC Errors",
+    240: "Head Flying Hours", 241: "Total LBAs Written", 242: "Total LBAs Read",
+}
+
+
+def pretty_name(column: str) -> str:
+    """'smart_187_raw' -> '#187 Reported Uncorrectable'. Synthetic columns ('smart_3') get only '#3', since their
+    numbers are column indices, not SMART ids. Anything else is returned unchanged."""
+    parts = column.split("_")
+    if len(parts) >= 2 and parts[0] == "smart" and parts[1].isdigit():
+        n = int(parts[1])
+        real = len(parts) == 3 and parts[2] in ("raw", "normalized")
+        return f"#{n} {SMART_NAMES.get(n, '')}".strip() if real else f"#{n}"
+    return column
