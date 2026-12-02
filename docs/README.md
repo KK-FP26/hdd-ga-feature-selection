@@ -8,6 +8,7 @@ Reading order depends on why you are here.
 | see exactly what the paper says (equations) | [`02-paper-notes.md`](02-paper-notes.md) → [`03-how-it-works.md`](03-how-it-works.md) |
 | rebuild the dataset from Backblaze | [`04-data.md`](04-data.md) |
 | change the code | [`01-interface-spec.md`](01-interface-spec.md) → [`development.md`](development.md) |
+| present the project | [`slides/hdd-ga-slides.pptx`](slides/hdd-ga-slides.pptx) (deck, Indonesian) |
 
 The full table with one-line summaries is in [`../README.md`](../README.md).
 

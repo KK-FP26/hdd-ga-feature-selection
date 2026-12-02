@@ -86,7 +86,11 @@ papers/            paper PDFs, local only (gitignored; see papers/README.md)
 data/              raw/ + processed/, local only (gitignored)
 results/           real-result JSON committed; synthetic outputs and PNGs ignored
 docs/figures/      plots committed for the docs
+docs/slides/       presentation deck (Indonesian) and the team/task split
 ```
+
+Presentation deck (Indonesian): [`docs/slides/hdd-ga-slides.pptx`](docs/slides/hdd-ga-slides.pptx), rebuilt with
+`python scripts/build_slides.py` from `configs/slides.yaml` and the result JSON.
 
 ## Docs
 
@@ -110,7 +114,7 @@ In a hurry? `00` → `05` is the story, `02` → `03` is the math, `04` is the d
 | 2. Real data (Backblaze Jan–Sep 2015 → 2,061 drives) | done |
 | 3. Replication on real data | done; results and the key finding in `docs/05-findings.md` |
 | 4. Extension (2 fitness functions × 4 optimizers × 30 seeds, plots, timing) | done; `docs/05-findings.md` sections 4–5 |
-| 5. Slides | later |
+| 5. Slides | done — [`docs/slides/hdd-ga-slides.pptx`](docs/slides/hdd-ga-slides.pptx) |
 
 ## References
 

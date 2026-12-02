@@ -35,6 +35,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest"]
 data = ["duckdb"]
+slides = ["python-pptx", "pyyaml"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
