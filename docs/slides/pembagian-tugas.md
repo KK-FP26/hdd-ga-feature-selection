@@ -1,40 +1,60 @@
 # Pembagian tugas
 
-Sumber data: [`configs/slides.yaml`](../../configs/slides.yaml). Pembagian modul mengikuti PRD awal di
-[`docs/archive/prd/`](../archive/prd/). Modul inti tetap dibangun bersama; tabel ini dipakai untuk menentukan siapa
-yang menjawab pertanyaan pada bagian tertentu saat demo.
+Pembagian ini dipakai untuk **presentasi, pemeliharaan modul, dan verifikasi sebelum demo**. Ini bukan klaim
+siapa menulis setiap baris: modul inti dibangun bersama, dan sebagian kode lahir dari sesi yang sama. Yang penting
+setiap orang punya bagian yang bisa dia pertanggungjawabkan saat ditanya.
 
-| Nama | NRP | Fokus presentasi | File utama |
+Sumber data: [`configs/slides.yaml`](../../configs/slides.yaml).
+
+## Modul dan verifikasi
+
+| Anggota | Modul utama | Backup | Verifikasi sebelum demo |
 |---|---|---|---|
-| Muhamad Nafi' Mulyo | 5054251005 | PSO, integrasi, deck, tes skenario | `optimizers/pso.py`, `optimizers/base.py`, `run_replication.py`, `test_contract.py` |
-| Rayyan Binar Ramadhan | 5054251025 | GWO, eksperimen 30 seed, timing | `optimizers/gwo.py`, `timing.py`, `run_extension.py`, `make_plots.py` |
-| Bima Satriawan | 5054251031 | Dataset dan pra-pemrosesan | `data.py`, `scripts/build_dataset.py`, `test_data.py` |
-| Muhammad Nazwar Fakhrurrozy | 5054251040 | Tier 2, Naive Bayes/SVM, evaluasi | `significance.py`, `models.py`, `evaluate.py`, `test_evaluate.py` |
-| Ahmad Zaki Fauzan Nabil | 5054251044 | Fitness dan GA (inti replikasi) | `fitness.py`, `optimizers/ga.py`, `test_fitness.py` |
+| Nafi | `optimizers/pso.py`, `optimizers/base.py`, `tests/test_contract.py`, `docs/01-interface-spec.md`, `README.md`, `scripts/build_slides.py`, deck | Nabil | `pytest`; rebuild deck; cek perintah demo di README |
+| Rayyan | `optimizers/gwo.py`, `timing.py`, `experiments/run_extension.py`, `experiments/make_plots.py`, `docs/figures/`, `docs/05-findings.md` §4–5 | Nazwar | `run_extension.py --synthetic --n-seeds 3 --n-iters 20`; cek plot dan tabel 30 seed |
+| Bima | `data.py`, `scripts/build_dataset.py`, `tests/test_data.py`, `docs/04-data.md`, `docs/slides/assets/backblaze_csv.png` | Nafi | rebuild `data/processed/drives.parquet`; cek 2.061 × 24 dan isi `drives.meta.json` |
+| Nazwar | `significance.py`, `models.py`, `evaluate.py`, `tests/test_evaluate.py`, `experiments/run_replication.py`, `docs/05-findings.md` §1–3 | Rayyan | `run_replication.py --synthetic`; cocokkan tabel dengan `results/replication_ga_real.json` |
+| Nabil | `fitness.py`, `optimizers/ga.py`, `tests/test_fitness.py`, `docs/02-paper-notes.md`, analisis fitness | Bima | `pytest tests/test_fitness.py`; cek angka 0,811 vs 0,955 |
+
+Dokumen bersama: `docs/03-how-it-works.md` (editor Nafi, isi per bagian mengikuti pemilik modul) dan
+`docs/05-findings.md` (bagian replikasi Nazwar, bagian ekstensi Rayyan).
 
 ## Pembicara per slide (17 slide)
 
 Bagian 1 adalah replikasi paper dan inti penilaian; Bagian 2 adalah ekstensi dan ditandai teal.
 
-| # | Slide | Bagian | Pembicara |
-|---|---|---|---|
-| 1 | Judul | — | Nafi |
-| 2 | Agenda | — | Nafi |
-| 3 | Latar belakang | Replikasi | Nafi |
-| 4 | Paper yang direplikasi | Replikasi | Nabil |
-| 5 | Dataset | Replikasi | Bima |
-| 6 | Metodologi: fitness + GA | Replikasi | Nabil |
-| 7 | Metodologi: tier 2 + classifier | Replikasi | Nazwar |
-| 8 | Alur pengerjaan | Replikasi | Nafi |
-| 9 | Evaluasi replikasi | Replikasi | Nabil |
-| 10 | Analisis: kenapa fitness ambruk | Replikasi | Nabil |
-| 11 | Divider Bagian 2 | Ekstensi | Nafi |
-| 12 | Ekstensi: optimizer + fitness | Ekstensi | Rayyan |
-| 13 | Evaluasi tiap algoritma | Ekstensi | Rayyan |
-| 14 | Tes skenario | Ekstensi | Nafi |
-| 15 | Temuan dan keterbatasan | Penutup | Nafi |
-| 16 | Pembagian tugas | Penutup | Nafi |
-| 17 | Penutup | Penutup | Nafi |
+| # | Slide | Bagian | Pembicara | Backup |
+|---|---|---|---|---|
+| 1 | Judul | — | Nafi | Nabil |
+| 2 | Agenda | — | Nafi | Nabil |
+| 3 | Latar belakang | Replikasi | Bima | Nafi |
+| 4 | Paper yang direplikasi | Replikasi | Nabil | Nazwar |
+| 5 | Dataset | Replikasi | Bima | Nafi |
+| 6 | Metodologi: fitness + GA | Replikasi | Nabil | Nazwar |
+| 7 | Metodologi: tier 2 + classifier | Replikasi | Nazwar | Nabil |
+| 8 | Alur pengerjaan | Replikasi | Bima | Nafi |
+| 9 | Evaluasi replikasi | Replikasi | Nazwar | Nabil |
+| 10 | Analisis: kenapa fitness ambruk | Replikasi | Nabil | Nazwar |
+| 11 | Divider Bagian 2 | Ekstensi | Rayyan | Nafi |
+| 12 | Ekstensi: optimizer + fitness | Ekstensi | Rayyan | Nafi |
+| 13 | Evaluasi tiap algoritma | Ekstensi | Rayyan | Nazwar |
+| 14 | Tes skenario | Ekstensi | Rayyan | Nafi |
+| 15 | Temuan dan keterbatasan | Penutup | Nazwar | Rayyan |
+| 16 | Pembagian tugas | Penutup | Nafi | Bima |
+| 17 | Penutup | Penutup | Nafi | Nabil |
+
+## Beban slide
+
+| Anggota | Slide | Jumlah |
+|---|---|---|
+| Nafi | 1, 2, 16, 17 | 4 (dua di antaranya pembuka/penutup singkat) |
+| Rayyan | 11, 12, 13, 14 | 4 (termasuk divider) |
+| Bima | 3, 5, 8 | 3 |
+| Nabil | 4, 6, 10 | 3 |
+| Nazwar | 7, 9, 15 | 3 |
+
+Total 17 slide; tidak ada yang memegang lebih dari empat, dan setiap orang punya minimal satu slide hasil/metode,
+bukan hanya slide pembuka.
 
 ## Demo
 
