@@ -1,9 +1,9 @@
-course: "Pembelajaran Mesin"
+course: "Computational Intelligence"
 event: "Final Project"
 date: "2 Desember 2026"
 group: "Kelompok 6"
-title: "Seleksi Fitur SMART untuk Prediksi Kegagalan HDD"
-subtitle: "Replikasi Genetic Algorithm + ekstensi Grey Wolf Optimizer dan Particle Swarm Optimization"
+title: "Implementasi Seleksi Fitur GA untuk Prediksi Kegagalan HDD"
+subtitle: "Replikasi paper Ahmad dkk. (2020) + ekstensi perbandingan optimizer"
 repo: "github.com/KK-FP26/hdd-ga-feature-selection"
 
 team:

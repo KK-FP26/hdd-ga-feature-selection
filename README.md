@@ -1,11 +1,12 @@
 # HDD Failure Prediction: GA Feature Selection (+ GWO / PSO extension)
 
-Machine Learning (*Pembelajaran Mesin*) final project, group 6.
+Computational Intelligence final project, group 6.
 
 We replicate a published method that uses a **Genetic Algorithm** to choose which hard-drive health readings
-(**SMART attributes**) predict failure, on the same public **Backblaze** data the paper used. Then we extend it:
-swap the GA for **Grey Wolf Optimizer (GWO)** and **Particle Swarm Optimization (PSO)** on the exact same problem,
-to test whether the optimizer or the fitness function is what actually matters.
+(**SMART attributes**) predict failure, on the same public **Backblaze** data the paper used. The replication is
+the graded core. As an extension, we swap the GA for **Grey Wolf Optimizer (GWO)** and **Particle Swarm
+Optimization (PSO)** on the exact same problem, to test whether the optimizer or the fitness function is what
+actually matters.
 
 > **TL;DR.** The paper's fitness function, implemented exactly, collapses to a single feature (#187 Reported
 > Uncorrectable Errors) and cannot reproduce its 99% accuracy. Swapping in a classifier-based fitness makes every

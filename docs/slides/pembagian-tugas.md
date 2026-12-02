@@ -12,26 +12,29 @@ yang menjawab pertanyaan pada bagian tertentu saat demo.
 | Muhammad Nazwar Fakhrurrozy | 5054251040 | Tier 2, Naive Bayes/SVM, evaluasi | `significance.py`, `models.py`, `evaluate.py`, `test_evaluate.py` |
 | Ahmad Zaki Fauzan Nabil | 5054251044 | Fitness dan GA (inti replikasi) | `fitness.py`, `optimizers/ga.py`, `test_fitness.py` |
 
-## Pembicara per slide
+## Pembicara per slide (17 slide)
 
-| # | Slide | Pembicara |
-|---|---|---|
-| 1 | Judul | Nafi |
-| 2 | Agenda | Nafi |
-| 3 | Latar belakang | Nafi |
-| 4 | Referensi paper | Nabil |
-| 5 | Dataset | Bima |
-| 6 | Metodologi: fitness | Nabil |
-| 7 | Metodologi: optimizer | Nafi |
-| 8 | Alur pengerjaan | Nafi |
-| 9 | Tier 2: skor signifikansi | Nazwar |
-| 10 | Evaluasi: replikasi paper | Nabil |
-| 11 | Analisis: kenapa fitness ambruk | Nabil |
-| 12 | Evaluasi tiap algoritma | Rayyan |
-| 13 | Tes skenario | Nafi |
-| 14 | Temuan dan keterbatasan | Nafi |
-| 15 | Pembagian tugas | Nafi |
-| 16 | Penutup | Nafi |
+Bagian 1 adalah replikasi paper dan inti penilaian; Bagian 2 adalah ekstensi dan ditandai teal.
+
+| # | Slide | Bagian | Pembicara |
+|---|---|---|---|
+| 1 | Judul | — | Nafi |
+| 2 | Agenda | — | Nafi |
+| 3 | Latar belakang | Replikasi | Nafi |
+| 4 | Paper yang direplikasi | Replikasi | Nabil |
+| 5 | Dataset | Replikasi | Bima |
+| 6 | Metodologi: fitness + GA | Replikasi | Nabil |
+| 7 | Metodologi: tier 2 + classifier | Replikasi | Nazwar |
+| 8 | Alur pengerjaan | Replikasi | Nafi |
+| 9 | Evaluasi replikasi | Replikasi | Nabil |
+| 10 | Analisis: kenapa fitness ambruk | Replikasi | Nabil |
+| 11 | Divider Bagian 2 | Ekstensi | Nafi |
+| 12 | Ekstensi: optimizer + fitness | Ekstensi | Rayyan |
+| 13 | Evaluasi tiap algoritma | Ekstensi | Rayyan |
+| 14 | Tes skenario | Ekstensi | Nafi |
+| 15 | Temuan dan keterbatasan | Penutup | Nafi |
+| 16 | Pembagian tugas | Penutup | Nafi |
+| 17 | Penutup | Penutup | Nafi |
 
 ## Demo
 

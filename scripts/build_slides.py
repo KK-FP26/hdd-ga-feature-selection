@@ -1,6 +1,7 @@
-"""Build the final-project deck (16 slides, Indonesian) for the HDD GA feature-selection project.
+"""Build the final-project deck (17 slides, Indonesian) for the HDD GA feature-selection project.
 
-Numbers come from results/extension.json and results/replication_ga_real.json; team and title from
+Narrative: the paper replication is Part 1; the optimizer comparison is Part 2 and is tagged on every slide.
+Numbers come from results/extension.json and results/replication_ga_real.json; title and team from
 configs/slides.yaml. Run from the repo root:
 
     .venv/bin/python scripts/build_slides.py
@@ -25,6 +26,7 @@ from pptx.util import Inches, Pt
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs/slides/hdd-ga-slides.pptx"
 FIG = ROOT / "docs/figures"
+ASSET = ROOT / "docs/slides/assets"
 
 R = json.loads((ROOT / "results/extension.json").read_text(encoding="utf-8"))
 REP = json.loads((ROOT / "results/replication_ga_real.json").read_text(encoding="utf-8"))
@@ -47,24 +49,28 @@ PGA12 = row("paper GA (12)", "nb")
 PFINAL9 = row("paper final (9)", "nb")
 LEAK = row("ga+tier2", "nb", "leakage_free")
 
-INK = RGBColor(0x1F, 0x29, 0x33)
-MUTED = RGBColor(0x5B, 0x67, 0x70)
-BLUE = RGBColor(0x4C, 0x78, 0xA8)
-RED = RGBColor(0xE4, 0x57, 0x56)
-GREEN = RGBColor(0x2F, 0x8F, 0x5B)
-LIGHT = RGBColor(0xF2, 0xF5, 0xF8)
-PALE_RED = RGBColor(0xFD, 0xEC, 0xEA)
-RULE = RGBColor(0xD9, 0xE2, 0xEC)
+# palette: warm paper + terracotta, teal only for the extension part
+BG = RGBColor(0xFB, 0xFA, 0xF7)
+INK = RGBColor(0x1E, 0x23, 0x28)
+MUTED = RGBColor(0x6B, 0x72, 0x80)
+ACCENT = RGBColor(0xB4, 0x55, 0x2D)
+TEAL = RGBColor(0x2C, 0x7A, 0x7B)
+HEADER = RGBColor(0xEF, 0xE9, 0xE1)
+STRIPE = RGBColor(0xF7, 0xF4, 0xEF)
+RULE = RGBColor(0xE3, 0xDC, 0xD2)
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+PALE_ACCENT = RGBColor(0xF6, 0xE9, 0xE2)
+PALE_TEAL = RGBColor(0xE6, 0xF0, 0xEF)
+FAINT_ACCENT = RGBColor(0xE8, 0xD2, 0xC5)
 
-FONT = "Calibri"
+SANS = "Inter"
+MONO = "Noto Sans Mono"
 M = 0.55
 W = 12.23
-FOOTER = f"{CFG['course']} · {CFG['group']} · {CFG['event']}"
+FOOTER = "COMPUTATIONAL INTELLIGENCE · KELOMPOK 6"
 
 
 def idn(v, digits: int = 0) -> str:
-    """Indonesian number format: '.' thousands, ',' decimals."""
     return f"{v:,.{digits}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
@@ -81,10 +87,10 @@ def _box(slide, left, top, width, height):
     return tf
 
 
-def _run(par, text, size, color=INK, bold=False, italic=False):
+def _run(par, text, size, color=INK, bold=False, italic=False, font=SANS):
     run = par.add_run()
     run.text = text
-    run.font.name = FONT
+    run.font.name = font
     run.font.size = Pt(size)
     run.font.bold = bold
     run.font.italic = italic
@@ -93,7 +99,7 @@ def _run(par, text, size, color=INK, bold=False, italic=False):
 
 
 def flat(shape):
-    """Drop the theme effect reference that renders as a grey drop shadow."""
+    """Drop the theme style ref that LibreOffice/PowerPoint render as a drop shadow."""
     style = shape._element.find(qn("p:style"))
     if style is not None:
         shape._element.remove(style)
@@ -101,8 +107,27 @@ def flat(shape):
     return shape
 
 
+def rect(slide, left, top, width, height, fill=WHITE, line=None, line_w=0.75):
+    shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(left), Inches(top), Inches(width), Inches(height))
+    shape.fill.solid()
+    shape.fill.fore_color.rgb = fill
+    if line is None:
+        shape.line.fill.background()
+    else:
+        shape.line.color.rgb = line
+        shape.line.width = Pt(line_w)
+    flat(shape)
+    return shape
+
+
+def new_slide(prs):
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    slide.background.fill.solid()
+    slide.background.fill.fore_color.rgb = BG
+    return slide
+
+
 def no_borders(cell):
-    """Replace the inherited gridline with an explicit nothing, in schema order."""
     tcPr = cell._tc.get_or_add_tcPr()
     for side in ("B", "T", "R", "L"):
         tag = f"ln{side}"
@@ -112,51 +137,67 @@ def no_borders(cell):
         tcPr.insert(0, parse_xml(f'<a:{tag} {nsdecls("a")} w="0"><a:noFill/></a:{tag}>'))
 
 
-def add_header(slide, kicker: str, title: str):
-    tf = _box(slide, M, 0.32, W, 0.3)
-    _run(tf.paragraphs[0], kicker.upper(), 10.5, BLUE, True)
-    tf = _box(slide, M, 0.6, W, 0.8)
+def bottom_rule(cell, hex_color: str, width: int = 6350):
+    tcPr = cell._tc.get_or_add_tcPr()
+    old = tcPr.find(qn("a:lnB"))
+    if old is not None:
+        tcPr.remove(old)
+    tcPr.append(parse_xml(
+        f'<a:lnB {nsdecls("a")} w="{width}" cap="flat"><a:solidFill><a:srgbClr val="{hex_color}"/></a:solidFill></a:lnB>'
+    ))
+
+
+def add_header(slide, kicker: str, title: str, tone=ACCENT, section: str | None = None):
+    rect(slide, M, 0.34, 0.055, 0.17, fill=tone)
+    tf = _box(slide, M + 0.15, 0.29, W - 0.15, 0.26)
+    _run(tf.paragraphs[0], kicker.upper(), 9.5, tone, True, font=MONO)
+    if section:
+        tf = _box(slide, 9.35, 0.29, 3.43, 0.26)
+        tf.paragraphs[0].alignment = PP_ALIGN.RIGHT
+        _run(tf.paragraphs[0], section, 8.5, MUTED, font=MONO)
+    tf = _box(slide, M, 0.58, W, 0.8)
     tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-    _run(tf.paragraphs[0], title, 23, INK, True)
-    rule = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(M), Inches(1.44), Inches(W), Inches(0.012))
-    rule.fill.solid()
-    rule.fill.fore_color.rgb = RULE
-    rule.line.fill.background()
-    flat(rule)
+    _run(tf.paragraphs[0], title, 21.5, INK, True)
+    rect(slide, M, 1.43, W, 0.008, fill=RULE)
 
 
 def add_footer(slide, n: int):
-    tf = _box(slide, M, 7.06, 9.0, 0.25)
-    _run(tf.paragraphs[0], FOOTER, 8.5, MUTED)
-    tf = _box(slide, 12.0, 7.06, 0.78, 0.25)
+    tf = _box(slide, M, 7.1, 9.5, 0.2)
+    _run(tf.paragraphs[0], FOOTER, 8, MUTED, font=MONO)
+    tf = _box(slide, 12.0, 7.1, 0.78, 0.2)
     tf.paragraphs[0].alignment = PP_ALIGN.RIGHT
-    _run(tf.paragraphs[0], str(n), 8.5, MUTED)
+    _run(tf.paragraphs[0], f"{n:02d}", 8, ACCENT, True, font=MONO)
 
 
-def bullets(slide, items, left, top, width, height, size: float = 14):
+def bullets(slide, items, left, top, width, height, size: float = 12):
     tf = _box(slide, left, top, width, height)
     for i, item in enumerate(items):
         par = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         par.space_after = Pt(7)
-        par.line_spacing = 1.1
-        _run(par, "• " + item, size, INK)
+        par.line_spacing = 1.08
+        _run(par, "•  ", size, ACCENT, True)
+        _run(par, item, size, INK)
 
 
-def fit_picture(slide, name: str, left, top, width, height):
-    path = FIG / f"{name}.png"
+def fit_picture(slide, path, left, top, width, height, border=True):
     ow, oh = Image.open(path).size
     scale = min(width / ow, height / oh)
     w, h = ow * scale, oh * scale
-    slide.shapes.add_picture(
+    pic = slide.shapes.add_picture(
         str(path),
         Inches(left + (width - w) / 2),
         Inches(top + (height - h) / 2),
         Inches(w),
         Inches(h),
     )
+    if border:
+        pic.line.color.rgb = RULE
+        pic.line.width = Pt(0.75)
+    return pic
 
 
-def add_table(slide, data, left, top, width, col_widths, row_h=0.33, size: float = 10.5):
+def add_table(slide, data, left, top, width, col_widths, row_h=0.34, size: float = 10,
+              mono_cols: set[int] | None = None):
     rows, cols = len(data), len(data[0])
     shape = slide.shapes.add_table(rows, cols, Inches(left), Inches(top), Inches(width), Inches(row_h * rows))
     table = shape.table
@@ -167,215 +208,216 @@ def add_table(slide, data, left, top, width, col_widths, row_h=0.33, size: float
         table.columns[j].width = Inches(cw)
     for i in range(rows):
         table.rows[i].height = Inches(row_h)
+    mono_cols = mono_cols or set()
     for i, row_values in enumerate(data):
         for j, value in enumerate(row_values):
             cell = table.cell(i, j)
-            cell.margin_left = cell.margin_right = Inches(0.05)
+            cell.margin_left = cell.margin_right = Inches(0.06)
             cell.margin_top = cell.margin_bottom = Inches(0.02)
             cell.vertical_anchor = MSO_ANCHOR.MIDDLE
             no_borders(cell)
             cell.fill.solid()
             if i == 0:
-                cell.fill.fore_color.rgb = BLUE
+                cell.fill.fore_color.rgb = HEADER
             else:
-                cell.fill.fore_color.rgb = WHITE if i % 2 else LIGHT
+                cell.fill.fore_color.rgb = WHITE if i % 2 else STRIPE
             par = cell.text_frame.paragraphs[0]
             cell.text_frame.word_wrap = True
-            _run(par, str(value), size, WHITE if i == 0 else INK, i == 0)
+            font = MONO if (i > 0 and j in mono_cols) else SANS
+            _run(par, str(value), size, INK, i == 0, font=font)
+            bottom_rule(cell, "B4552D" if i == 0 else "E3DCD2", 12700 if i == 0 else 6350)
     return table
+
+
+def fill_row(table, i: int, color):
+    for j in range(len(table.columns)):
+        table.cell(i, j).fill.solid()
+        table.cell(i, j).fill.fore_color.rgb = color
 
 
 def notes(slide, speaker: str, text: str):
     slide.notes_slide.notes_text_frame.text = f"Pembicara: {speaker}\n{text}"
 
 
-def stat_cards(slide, items, top, height=1.05, left=M, width=W):
+def stat_cards(slide, items, top, height=1.05, left=M, width=W, tone=ACCENT):
     n = len(items)
     gap = 0.16
     w = (width - gap * (n - 1)) / n
     for i, (big, label) in enumerate(items):
-        card = slide.shapes.add_shape(
-            MSO_SHAPE.ROUNDED_RECTANGLE, Inches(left + i * (w + gap)), Inches(top), Inches(w), Inches(height)
-        )
-        card.fill.solid()
-        card.fill.fore_color.rgb = LIGHT
-        card.line.fill.background()
-        flat(card)
-        tf = card.text_frame
-        tf.word_wrap = True
-        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-        tf.margin_left = tf.margin_right = Inches(0.06)
+        x = left + i * (w + gap)
+        rect(slide, x, top, w, height, fill=WHITE, line=RULE)
+        rect(slide, x, top, w, 0.035, fill=tone)
+        tf = _box(slide, x + 0.14, top + 0.14, w - 0.24, height - 0.2)
         par = tf.paragraphs[0]
-        par.alignment = PP_ALIGN.CENTER
-        _run(par, big, 22, BLUE, True)
+        _run(par, big, 19, tone, True, font=MONO)
         par2 = tf.add_paragraph()
-        par2.alignment = PP_ALIGN.CENTER
+        par2.space_before = Pt(2)
         _run(par2, label, 9.5, MUTED)
 
 
-def callout(slide, text, left, top, width, height, color=BLUE, size=11.5):
-    box = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(left), Inches(top), Inches(width), Inches(height))
-    box.fill.solid()
-    box.fill.fore_color.rgb = LIGHT
-    box.line.fill.background()
-    flat(box)
-    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(left), Inches(top), Inches(0.06), Inches(height))
-    bar.fill.solid()
-    bar.fill.fore_color.rgb = color
-    bar.line.fill.background()
-    flat(bar)
-    tf = box.text_frame
-    tf.word_wrap = True
+def stat_stack(slide, items, left, top, width, each=1.12, gap=0.12, tone=ACCENT):
+    for i, (big, label) in enumerate(items):
+        y = top + i * (each + gap)
+        rect(slide, left, y, width, each, fill=WHITE, line=RULE)
+        rect(slide, left, y, 0.055, each, fill=tone)
+        tf = _box(slide, left + 0.18, y + 0.15, width - 0.28, each - 0.2)
+        par = tf.paragraphs[0]
+        _run(par, big, 24, tone, True, font=MONO)
+        par2 = tf.add_paragraph()
+        par2.space_before = Pt(2)
+        _run(par2, label, 9.5, MUTED)
+
+
+def callout(slide, text, left, top, width, height, tone=ACCENT, size: float = 11):
+    rect(slide, left, top, width, height, fill=HEADER)
+    rect(slide, left, top, 0.07, height, fill=tone)
+    tf = _box(slide, left + 0.22, top + 0.08, width - 0.3, height - 0.12)
     tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-    tf.margin_left = Inches(0.18)
-    tf.margin_right = Inches(0.1)
     par = tf.paragraphs[0]
     par.alignment = PP_ALIGN.LEFT
+    par.line_spacing = 1.05
     _run(par, text, size, INK)
 
 
-def formula_card(slide, lines, left, top, width, height):
-    box = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(left), Inches(top), Inches(width), Inches(height))
-    box.fill.solid()
-    box.fill.fore_color.rgb = LIGHT
-    box.line.fill.background()
-    flat(box)
-    tf = box.text_frame
-    tf.word_wrap = True
+def formula_card(slide, lines, left, top, width, height, tone=ACCENT):
+    rect(slide, left, top, width, height, fill=WHITE, line=RULE)
+    rect(slide, left, top, 0.055, height, fill=tone)
+    tf = _box(slide, left + 0.22, top + 0.16, width - 0.34, height - 0.28)
     tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-    tf.margin_left = tf.margin_right = Inches(0.18)
-    for i, (text, size, color, bold) in enumerate(lines):
+    tf.word_wrap = True
+    for i, (text, size, color, bold, font) in enumerate(lines):
         par = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-        par.space_after = Pt(5)
+        par.space_after = Pt(4)
         par.alignment = PP_ALIGN.LEFT
-        _run(par, text, size, color, bold)
+        _run(par, text, size, color, bold, font=font)
 
 
-def pipeline(slide, labels, top, height=1.0, size: float = 10):
+def protocol_card(slide, title, text, left, top, width, height, tone=ACCENT):
+    rect(slide, left, top, width, height, fill=WHITE, line=RULE)
+    rect(slide, left, top, width, 0.055, fill=tone)
+    tf = _box(slide, left + 0.18, top + 0.12, width - 0.3, height - 0.2)
+    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    par = tf.paragraphs[0]
+    par.alignment = PP_ALIGN.LEFT
+    _run(par, title, 10.5, tone, True, font=MONO)
+    par2 = tf.add_paragraph()
+    par2.space_before = Pt(4)
+    par2.alignment = PP_ALIGN.LEFT
+    par2.line_spacing = 1.05
+    _run(par2, text, 9.8, INK)
+
+
+def pipeline(slide, labels, top, height=0.95, size: float = 9.5, tone=ACCENT):
     n = len(labels)
     arrow_w = 0.2
     box_w = (W - arrow_w * (n - 1)) / n
     for i, label in enumerate(labels):
         x = M + i * (box_w + arrow_w)
-        box = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(top), Inches(box_w), Inches(height))
-        box.fill.solid()
-        box.fill.fore_color.rgb = BLUE
-        box.line.fill.background()
-        flat(box)
-        tf = box.text_frame
-        tf.word_wrap = True
+        rect(slide, x, top, box_w, height, fill=WHITE, line=RULE)
+        rect(slide, x, top, box_w, 0.04, fill=tone)
+        tf = _box(slide, x + 0.04, top + 0.08, box_w - 0.08, height - 0.12)
         tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-        tf.margin_left = tf.margin_right = Inches(0.04)
         par = tf.paragraphs[0]
         par.alignment = PP_ALIGN.CENTER
-        _run(par, label, size, WHITE, True)
+        _run(par, label, size, INK, True)
         if i < n - 1:
             arrow = slide.shapes.add_shape(
-                MSO_SHAPE.RIGHT_ARROW, Inches(x + box_w + 0.03), Inches(top + height / 2 - 0.09),
-                Inches(arrow_w - 0.06), Inches(0.18)
+                MSO_SHAPE.RIGHT_ARROW, Inches(x + box_w + 0.035), Inches(top + height / 2 - 0.08),
+                Inches(arrow_w - 0.07), Inches(0.16)
             )
             arrow.fill.solid()
-            arrow.fill.fore_color.rgb = BLUE
+            arrow.fill.fore_color.rgb = tone
             arrow.line.fill.background()
             flat(arrow)
 
 
-def protocol_card(slide, title, text, left, top, width, height, color=BLUE):
-    box = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(left), Inches(top), Inches(width), Inches(height))
-    box.fill.solid()
-    box.fill.fore_color.rgb = WHITE
-    box.line.color.rgb = RULE
-    box.line.width = Pt(0.75)
-    flat(box)
-    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(left), Inches(top), Inches(width), Inches(0.06))
-    bar.fill.solid()
-    bar.fill.fore_color.rgb = color
-    bar.line.fill.background()
-    flat(bar)
-    tf = box.text_frame
-    tf.word_wrap = True
-    tf.margin_left = tf.margin_right = Inches(0.12)
-    tf.margin_top = Inches(0.12)
-    par = tf.paragraphs[0]
-    par.alignment = PP_ALIGN.LEFT
-    _run(par, title, 11.5, color, True)
-    par2 = tf.add_paragraph()
-    par2.space_before = Pt(4)
-    par2.alignment = PP_ALIGN.LEFT
-    _run(par2, text, 10, INK)
+def section_label(slide, text, left, top, tone=ACCENT):
+    tf = _box(slide, left, top, 6.0, 0.26)
+    _run(tf.paragraphs[0], text.upper(), 9.5, tone, True, font=MONO)
 
 
 # ---------------------------------------------------------------- slides
 
 
 def slide_title(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(0.18), Inches(7.5))
-    bar.fill.solid()
-    bar.fill.fore_color.rgb = BLUE
-    bar.line.fill.background()
-    flat(bar)
+    slide = new_slide(prs)
+    rect(slide, 0, 0, 0.16, 7.5, fill=ACCENT)
 
-    tf = _box(slide, 0.9, 0.62, 11.9, 0.3)
-    _run(tf.paragraphs[0], "FINAL PROJECT · PEMBELAJARAN MESIN", 11, BLUE, True)
-    tf = _box(slide, 0.9, 0.98, 11.9, 1.5)
+    tf = _box(slide, 0.9, 0.55, 11.8, 0.26)
+    _run(tf.paragraphs[0], "FINAL PROJECT · COMPUTATIONAL INTELLIGENCE", 9.5, ACCENT, True, font=MONO)
+    tf = _box(slide, 0.9, 0.88, 11.8, 1.35)
     tf.vertical_anchor = MSO_ANCHOR.MIDDLE
     par = tf.paragraphs[0]
-    par.line_spacing = 1.05
-    _run(par, CFG["title"], 30, INK, True)
-    tf = _box(slide, 0.9, 2.52, 11.9, 0.7)
+    par.line_spacing = 1.02
+    _run(par, CFG["title"], 26.5, INK, True)
+    tf = _box(slide, 0.9, 2.3, 11.8, 0.45)
     _run(tf.paragraphs[0], CFG["subtitle"], 14, MUTED)
-    tf = _box(slide, 0.9, 3.22, 11.9, 0.3)
-    _run(tf.paragraphs[0], f"{CFG['course']} · {CFG['group']} · {CFG['date']}", 12, MUTED)
+    tf = _box(slide, 0.9, 2.8, 11.8, 0.26)
+    _run(tf.paragraphs[0], f"COMPUTATIONAL INTELLIGENCE · {CFG['group'].upper()} · {CFG['date'].upper()}",
+         9, MUTED, font=MONO)
 
     rows = [["Nama", "NRP"]] + [[m["name"], m["nrp"]] for m in CFG["team"]]
-    add_table(slide, rows, 0.9, 3.72, 11.5, [8.0, 3.5], row_h=0.31, size=10.5)
+    add_table(slide, rows, 0.9, 3.22, 11.5, [8.0, 3.5], row_h=0.3, size=10, mono_cols={1})
 
-    callout(
-        slide,
-        f"Hasil pada {idn(CFGJSON['n_test'])} drive uji yang tidak pernah dilihat optimizer: "
-        f"akurasi {pct(C['ga']['test']['nb']['accuracy']['mean'])}, "
-        f"FDR {pct(C['ga']['test']['nb']['fdr']['mean'])}, alarm palsu {pct(C['ga']['test']['nb']['fpr']['mean'])}.",
-        0.9, 5.95, 11.5, 0.72, GREEN, 11.5,
-    )
-    notes(slide, "Nafi", "Perkenalkan tim, lalu buka dengan satu kalimat: kita mereplikasi paper GA untuk seleksi fitur HDD, "
-                         "lalu menguji apakah optimizer atau fitness yang menentukan.")
+    rect(slide, 0.9, 5.42, 11.5, 1.22, fill=WHITE, line=RULE)
+    rect(slide, 0.9, 5.42, 0.07, 1.22, fill=ACCENT)
+    tf = _box(slide, 1.15, 5.53, 11.0, 1.0)
+    par = tf.paragraphs[0]
+    _run(par, "REPLIKASI  ", 9, ACCENT, True, font=MONO)
+    _run(par, f"1 fitur terpilih, FDR {pct(GA1['fdr'])} — klaim 99% paper tidak tereproduksi", 10.5, INK)
+    par2 = tf.add_paragraph()
+    par2.space_before = Pt(5)
+    _run(par2, "EKSTENSI  ", 9, TEAL, True, font=MONO)
+    _run(par2, f"fitness classifier → {pct(C['ga']['test']['nb']['accuracy']['mean'])} akurasi pada "
+               f"{idn(CFGJSON['n_test'])} drive uji", 10.5, INK)
+    notes(slide, "Nafi", "Buka dengan hierarki: paper dulu, ekstensi belakangan. Sebut hasil replikasi sebelum hasil ekstensi.")
 
 
 def slide_agenda(prs, n):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_header(slide, "Agenda", "Tujuh bagian, satu pertanyaan: apa yang benar-benar menentukan hasil?")
-    items = [
-        ("Latar belakang", "mengapa prediksi kegagalan HDD dan seleksi fitur"),
-        ("Referensi paper", "metode yang direplikasi dan paper pendukung ekstensi"),
-        ("Dataset", "Backblaze SMART 2015: 2.061 drive, 24 atribut"),
-        ("Metodologi", "fitness, GA, PSO, GWO, dan tier 2 significance"),
-        ("Alur pengerjaan", "dari CSV mentah sampai metrik evaluasi"),
-        ("Evaluasi tiap algoritma", "replikasi paper dan perbandingan optimizer"),
-        ("Tes skenario", "eksperimen terkontrol: fitness vs optimizer"),
+    slide = new_slide(prs)
+    add_header(slide, "Agenda", "Dua bagian: replikasi paper, lalu ekstensi", section="BAGIAN 01")
+    part1 = [
+        ("01", "Latar belakang"),
+        ("02", "Paper yang direplikasi"),
+        ("03", "Dataset"),
+        ("04", "Metodologi: fitness + GA"),
+        ("05", "Metodologi: tier 2 + classifier"),
+        ("06", "Alur pengerjaan"),
+        ("07", "Evaluasi replikasi"),
+        ("08", "Analisis hasil"),
     ]
-    for col, chunk in enumerate((items[:4], items[4:])):
-        left = M + col * 6.2
-        tf = _box(slide, left, 1.75, 5.9, 4.6)
-        for k, (title, text) in enumerate(chunk):
-            i = k + (0 if col == 0 else 4)
-            par = tf.paragraphs[0] if k == 0 else tf.add_paragraph()
-            par.space_after = Pt(0)
-            _run(par, f"{i + 1:02d}  ", 14, BLUE, True)
-            _run(par, title, 14, INK, True)
-            par2 = tf.add_paragraph()
-            par2.space_before = Pt(2)
-            par2.space_after = Pt(16)
-            _run(par2, "     " + text, 11, MUTED)
-    callout(slide, "Bagian 6 dan 7 adalah inti kontribusi: replikasi yang jujur, lalu eksperimen yang mengisolasi penyebabnya.",
-            M, 5.85, W, 0.7, BLUE, 11.5)
+    part2 = [
+        ("09", "Optimizer GWO/PSO + fitness classifier"),
+        ("10", "Evaluasi tiap algoritma"),
+        ("11", "Tes skenario"),
+        ("12", "Temuan"),
+        ("13", "Keterbatasan"),
+        ("14", "Pembagian tugas"),
+    ]
+    section_label(slide, "Bagian 1 — replikasi paper", M, 1.62)
+    tf = _box(slide, M, 1.96, 5.6, 3.9)
+    for i, (num, text) in enumerate(part1):
+        par = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        par.space_after = Pt(9)
+        _run(par, num + "   ", 10, ACCENT, True, font=MONO)
+        _run(par, text, 11.5, INK)
+    section_label(slide, "Bagian 2 — ekstensi (di luar paper)", 6.9, 1.62, TEAL)
+    tf = _box(slide, 6.9, 1.96, 5.6, 3.9)
+    for i, (num, text) in enumerate(part2):
+        par = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        par.space_after = Pt(9)
+        _run(par, num + "   ", 10, TEAL, True, font=MONO)
+        _run(par, text, 11.5, INK)
+    callout(slide, "Inti penilaian ada di Bagian 1. Bagian 2 adalah inisiatif kelompok dan ditandai teal di setiap slide.",
+            M, 5.85, W, 0.65, ACCENT, 11)
     add_footer(slide, n)
-    notes(slide, "Nafi", "Bacakan alur singkat; tekankan bahwa evaluasi dan tes skenario adalah bagian yang paling penting.")
+    notes(slide, "Nafi", "Tegaskan pembagian dua bagian; jangan campur klaim paper dengan hasil ekstensi.")
 
 
 def slide_background(prs, n):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_header(slide, "Latar belakang", "Drive gagal, data kesehatan berlimpah, tetapi sebagian besar atribut adalah noise")
+    slide = new_slide(prs)
+    add_header(slide, "Latar belakang", "Drive gagal, data melimpah, tetapi banyak atribut adalah noise",
+               section="BAGIAN 01")
     stat_cards(slide, [
         ("12,6 jt", "baris drive-hari"),
         ("1.146", "drive gagal di 2015"),
@@ -387,187 +429,195 @@ def slide_background(prs, n):
         "temperature (#194), reported uncorrectable (#187), dan lain-lain.",
         "Backblaze mempublikasikan snapshot harian untuk puluhan ribu drive; ini data operasional nyata, bukan simulasi.",
         "Kegagalan drive mahal: kehilangan data, penggantian, dan downtime. Pola awal sering sudah terlihat di SMART.",
-        "Masalahnya, banyak atribut konstan, duplikat, atau tidak informatif; model dengan semua atribut lebih lambat "
-        "dan lebih berisik.",
+        "Banyak atribut konstan, duplikat, atau tidak informatif; model dengan semua atribut lebih lambat dan lebih berisik.",
         "Seleksi fitur memilih subset kecil yang mempertahankan atau meningkatkan kemampuan deteksi.",
         "Paper yang direplikasi mengklaim 12 atribut dari GA, lalu 9 setelah tier 2, mencapai akurasi ~99% dan FDR ~98%.",
-    ], M, 2.85, W, 3.4, size=12.5)
+    ], M, 2.85, W, 2.9, size=12)
     callout(slide, "Pertanyaan proyek: apakah subset yang dipilih benar-benar lebih baik, dan seberapa besar "
-                   "pengaruh optimizer dibanding fitness function?",
-            M, 5.7, W, 0.7, BLUE, 12)
+                   "pengaruh optimizer dibanding fitness function?", M, 5.9, W, 0.7, ACCENT, 11.5)
     add_footer(slide, n)
-    notes(slide, "Nafi", "Jelaskan SMART dengan contoh konkret. Akhiri dengan klaim paper: 42 atribut menjadi 9, akurasi 99%.")
+    notes(slide, "Nafi", "Jelaskan SMART dengan contoh konkret, lalu klaim paper: 42 atribut menjadi 9.")
 
 
-def slide_refs(prs, n):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_header(slide, "Referensi paper", "Satu paper direplikasi, tiga paper menjadi rujukan ekstensi")
-    rows = [
-        ["Peran", "Paper", "Dipakai untuk"],
-        ["Inti (direplikasi)",
-         "Ahmad, Khan, Kim & Kim (2020). Feature Selection for Improving Failure Detection in HDD Using a "
-         "Genetic Algorithm and Significance Scores. Applied Sciences 10(9):3200.",
-         "GA + skor signifikansi + Naive Bayes/SVM"],
-        ["Algoritma",
-         "Mirjalili, Mirjalili & Lewis (2014). Grey Wolf Optimizer. Advances in Engineering Software 69:46–61.",
-         "Persamaan GWO kontinu"],
-        ["Biner",
-         "Emary, Zawbaa & Hassanien (2016). Binary grey wolf optimization for feature selection. Neurocomputing 172:371–381.",
-         "Binarisasi GWO + bobot fitness 0,99/0,01"],
-        ["Algoritma",
-         "Kennedy & Eberhart (1997). A discrete binary version of the particle swarm algorithm. IEEE SMC.",
-         "Binary PSO"],
-        ["Data",
-         "Backblaze Drive Stats, https://www.backblaze.com/drivestats",
-         "SMART harian Jan–Sep 2015"],
+def slide_paper(prs, n):
+    slide = new_slide(prs)
+    add_header(slide, "Paper yang direplikasi", "Ahmad dkk. (2020): GA + skor signifikansi untuk seleksi fitur SMART",
+               section="BAGIAN 01")
+    rect(slide, M, 1.6, 7.55, 3.55, fill=WHITE, line=RULE)
+    rect(slide, M, 1.6, 0.055, 3.55, fill=ACCENT)
+    tf = _box(slide, M + 0.22, 1.72, 7.15, 3.3)
+    par = tf.paragraphs[0]
+    _run(par, "PAPER INTI", 9, ACCENT, True, font=MONO)
+    par = tf.add_paragraph()
+    par.space_before = Pt(4)
+    par.line_spacing = 1.05
+    _run(par, "Feature Selection for Improving Failure Detection in Hard Disk Drives Using a Genetic "
+              "Algorithm and Significance Scores", 11, INK, True)
+    par = tf.add_paragraph()
+    par.space_before = Pt(2)
+    _run(par, "Ahmad, Khan, Kim & Kim · Applied Sciences 10(9):3200 · 2020", 9, MUTED, font=MONO)
+    steps = [
+        ("01", "Data: 2.065 drive, 42 atribut SMART, under-sampling 1.500 drive sehat."),
+        ("02", "Tier 1: GA memilih subset atribut (42 → 12) dengan fitness compactness/separability."),
+        ("03", "Tier 2: skor signifikansi per fitur memangkas 12 → 9."),
+        ("04", "Classifier: Naive Bayes, dengan SVM sebagai pembanding."),
+        ("05", "Evaluasi: 3-fold cross-validation; akurasi, FPR, dan FDR."),
     ]
-    table = add_table(slide, rows, M, 1.62, W, [1.75, 7.2, 3.28], row_h=0.72, size=9)
-    table.rows[0].height = Inches(0.36)
-    callout(slide, "Paper inti hanya memakai GA. GWO dan PSO adalah inisiatif kelompok, bukan bagian dari paper.",
-            M, 5.78, W, 0.62, RED, 11)
+    for k, (num, text) in enumerate(steps):
+        par = tf.add_paragraph()
+        par.space_before = Pt(5 if k else 8)
+        par.line_spacing = 1.02
+        _run(par, num + "   ", 9.5, ACCENT, True, font=MONO)
+        _run(par, text, 9.8, INK)
+    stat_stack(slide, [
+        ("99,01%", "akurasi Naive Bayes (klaim paper)"),
+        ("98,4%", "FDR — kegagalan terdeteksi"),
+        ("9", "atribut final, dari 42"),
+    ], 8.4, 1.6, 4.38, each=1.08, gap=0.14, tone=ACCENT)
+
+    rect(slide, M, 5.38, W, 1.45, fill=WHITE, line=RULE)
+    rect(slide, M, 5.38, 0.055, 1.45, fill=TEAL)
+    tf = _box(slide, M + 0.22, 5.48, W - 0.35, 1.25)
+    par = tf.paragraphs[0]
+    _run(par, "RUJUKAN EKSTENSI — BUKAN PAPER INTI", 9, TEAL, True, font=MONO)
+    for text in [
+        "Mirjalili, Mirjalili & Lewis (2014). Grey Wolf Optimizer. Adv. Eng. Software 69:46–61.",
+        "Emary, Zawbaa & Hassanien (2016). Binary GWO for feature selection. Neurocomputing 172:371–381.",
+        "Kennedy & Eberhart (1997). A discrete binary version of the particle swarm algorithm. IEEE SMC.",
+    ]:
+        par = tf.add_paragraph()
+        par.space_before = Pt(3)
+        _run(par, text, 8.6, MUTED, font=MONO)
     add_footer(slide, n)
-    notes(slide, "Nafi", "Tegaskan pembagian peran: paper inti untuk replikasi, tiga paper lain hanya rujukan algoritma.")
+    notes(slide, "Nabil", "Paper inti ini yang dinilai. Tiga rujukan bawah hanya untuk ekstensi, bukan bagian paper.")
 
 
 def slide_dataset(prs, n):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_header(slide, "Dataset", "Backblaze 2015: 12,6 juta baris drive-hari menjadi 2.061 drive")
+    slide = new_slide(prs)
+    add_header(slide, "Dataset", "Backblaze 2015: 12,6 juta baris drive-hari menjadi 2.061 drive",
+               section="BAGIAN 01")
+    fit_picture(slide, ASSET / "backblaze_csv.png", M, 1.58, W, 2.62)
+    tf = _box(slide, M, 4.25, W, 0.24)
+    _run(tf.paragraphs[0], "Cuplikan data mentah Backblaze, 2015-01-11 — satu baris = satu drive per hari.",
+         8.5, MUTED, font=MONO)
     rows = [
         ["Aspek", "Nilai"],
         ["Periode", "1 Jan – 30 Sep 2015 (273 hari)"],
         ["Baris drive-hari", "12.627.651"],
-        ["Drive unik", "54.398"],
-        ["Drive gagal (periode)", "1.146"],
-        ["Setelah cleaning", "561 gagal + 1.500 sehat = 2.061"],
+        ["Drive gagal", "1.146 → 561 setelah cleaning"],
+        ["Setelah sampling", "561 gagal + 1.500 sehat"],
         ["Atribut", "24 (paper: 42)"],
     ]
-    add_table(slide, rows, M, 1.62, 6.1, [2.3, 3.8], row_h=0.42, size=10)
+    add_table(slide, rows, M, 4.58, 6.0, [2.2, 3.8], row_h=0.29, size=9, mono_cols={1})
     bullets(slide, [
-        "Aturan cleaning: buang drive-day dengan nilai kosong; buang power-on hours > 87.600 jam (10 tahun).",
-        "Drive gagal memakai baris pada hari kegagalan; drive sehat memakai satu hari acak.",
-        "1.500 drive sehat diambil acak (seed 0) dari 24.419 kandidat.",
-        "Hanya 24 atribut yang dilaporkan oleh ≥50% drive gagal; paper memakai 42.",
-        "Semua drive yang tersisa adalah Seagate (6 model); #3 dan #10 konstan 0; #190 = #194 dan #197 = #198.",
-    ], 6.95, 1.68, 5.85, 3.8, size=11.5)
-    callout(slide, "Konsekuensi: hasil kami tidak akan identik dengan paper karena atribut dan sampel drive berbeda. "
-                   "Selisih 4 drive dari sampel paper bukan masalah; selisih 18 atribut adalah batas data.",
-            M, 5.9, W, 0.8, BLUE, 11)
+        "Buang drive-day dengan nilai kosong; buang power-on hours > 87.600 jam.",
+        "Drive gagal memakai baris hari kegagalan; drive sehat memakai satu hari acak.",
+        "Hanya 24 atribut yang dilaporkan ≥50% drive gagal; semua drive tersisa Seagate.",
+        "#3 dan #10 konstan 0; #190 = #194 dan #197 = #198.",
+    ], 6.85, 4.58, 5.9, 1.75, size=10)
+    callout(slide, "Konsekuensi: 24 atribut, bukan 42. Hasil tidak akan identik dengan paper; ini batas data, bukan bug.",
+            M, 6.4, W, 0.48, ACCENT, 10)
     add_footer(slide, n)
-    notes(slide, "Bima", "Sebut sumber, periode, aturan cleaning, dan kenapa hanya 24 atribut. Ini yang membuat replikasi tidak apple-to-apple.")
+    notes(slide, "Bima", "Tunjuk screenshot: satu baris per drive per hari. Lalu sebut aturan cleaning dan batas 24 atribut.")
 
 
-def slide_fitness(prs, n):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_header(slide, "Metodologi · fitness", "Satu mask, satu skor: optimizer mencari subset, fitness menilai subset")
+def slide_fitness_ga(prs, n):
+    slide = new_slide(prs)
+    add_header(slide, "Replikasi · metodologi (1/2)", "Fitness paper + GA: satu mask, satu skor, 100 kromosom",
+               section="BAGIAN 01")
     formula_card(slide, [
-        ("Representasi", 11, MUTED, True),
-        ("m ∈ {0,1}²⁴   →   1 = atribut dipakai, 0 = dibuang", 12.5, INK, False),
-        ("", 5, INK, False),
-        ("Fitness paper (lebih kecil lebih baik)", 11, MUTED, True),
-        ("compactnessₖ = rata-rata jarak sampel kelas k ke centroid kelas k", 11.5, INK, False),
-        ("separability = jarak antara centroid sehat dan centroid gagal", 11.5, INK, False),
-        ("fitness(m) = ((C_sehat + C_gagal) / 2) / separability", 12.5, BLUE, True),
-        ("", 5, INK, False),
-        ("Mask kosong = ∞ · fitur di-z-score sebelum dihitung", 10.5, MUTED, False),
-    ], M, 1.75, 6.8, 3.55)
+        ("MASK", 9, MUTED, True, SANS),
+        ("m ∈ {0,1}²⁴   1 = atribut dipakai, 0 = dibuang", 13, INK, True, MONO),
+        ("", 4, INK, False, MONO),
+        ("COMPACTNESS", 9, MUTED, True, SANS),
+        ("Cₖ = rata-rata jarak sampel kelas k ke centroid kelas k", 10.2, INK, False, SANS),
+        ("SEPARABILITY", 9, MUTED, True, SANS),
+        ("S = jarak antara centroid sehat dan centroid gagal", 10.2, INK, False, SANS),
+        ("", 4, INK, False, MONO),
+        ("FITNESS", 9, MUTED, True, SANS),
+        ("f(m) = ((C_sehat + C_gagal) / 2) / S", 12.5, ACCENT, True, MONO),
+        ("lebih kecil lebih baik · mask kosong = ∞ · fitur di-z-score", 8.6, MUTED, False, MONO),
+    ], M, 1.62, 6.35, 3.55)
     bullets(slide, [
-        "Setiap drive adalah titik; setiap atribut terpilih adalah satu sumbu.",
-        "Compactness kecil = kelas rapat. Separability besar = dua kelas berjauhan.",
-        "Rasio ini yang dipakai paper; kami mengimplementasikannya persis (eq. 5–10).",
-        "Contoh pada data kami: #187 sendiri memberi fitness 0,811; 12 fitur pilihan paper justru 0,955.",
-        "Angka itu adalah benih masalah yang dibahas di bagian evaluasi.",
-    ], 7.65, 1.75, 5.15, 4.3, size=12)
-    callout(slide, "Pertanyaannya: apakah fitness yang lebih rendah selalu berarti classifier yang lebih baik?",
-            M, 5.65, W, 0.62, BLUE, 12)
+        "Kromosom: satu bit per atribut; populasi awal 100 mask acak.",
+        "Maksimum 80 generasi; tiap generasi melahirkan 100 anak.",
+        "Crossover dua titik (p = 0,8), mutasi tiap bit 1/n.",
+        "Elitism (μ+λ): 200 kandidat, 100 terbaik bertahan.",
+        "GA tidak pernah melihat data uji saat memilih fitur.",
+    ], 7.2, 1.68, 5.55, 3.4, size=11.5)
+    callout(slide, "Ini metode paper. Belum ada PSO atau GWO di sini — keduanya muncul di Bagian 2.",
+            M, 5.35, W, 0.62, ACCENT, 11)
     add_footer(slide, n)
-    notes(slide, "Nabil", "Pastikan audiens paham 'lebih kecil lebih baik'. Sebut contoh 0,811 vs 0,955 sebagai teaser.")
+    notes(slide, "Nabil", "Ini inti replikasi: fitness paper dan GA. Pastikan audiens paham 'lebih kecil lebih baik'.")
 
 
-def slide_optimizers(prs, n):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_header(slide, "Metodologi · optimizer", "Empat pencari, satu anggaran: 100 kandidat × 80 iterasi = 8.000 evaluasi")
-    rows = [
-        ["Optimizer", "Representasi", "Cara bergerak", "Peran"],
-        ["GA", "bit mask", "crossover 2 titik (p=0,8) + mutasi 1/n; elitism (μ+λ): 200 kandidat, sisakan 100 terbaik",
-         "metode paper"],
-        ["PSO", "posisi + velocity per bit", "v = 0,7v + 1,5r₁(pbest−x) + 1,5r₂(gbest−x); bit = sigmoid(v)",
-         "ekstensi"],
-        ["GWO", "posisi kontinu [0,1]", "alpha/beta/delta; A = 2ar₁−a, C = 2r₂; binarisasi sigmoid(10(x−0,5))",
-         "ekstensi"],
-        ["Random", "mask acak", "sampling seragam dari 2²⁴ kemungkinan", "baseline"],
+def slide_tier2(prs, n):
+    slide = new_slide(prs)
+    add_header(slide, "Replikasi · metodologi (2/2)", "Tier 2, classifier, dan evaluasi: dari mask ke angka paper",
+               section="BAGIAN 01")
+    cards = [
+        ("TIER 2 · SIGNIFIKANSI", [
+            "Skor = proporsi drive gagal yang lebih dekat ke rata-rata kelas gagal.",
+            "Threshold 0,5: fitur yang tidak lebih baik dari koin dibuang.",
+            "Tidak pernah mengosongkan mask; minimal satu fitur disimpan.",
+            "Contoh: #187 hanya 0,15 di data kami — dibahas di slide 9.",
+        ], ACCENT),
+        ("CLASSIFIER", [
+            "Naive Bayes: 10 bin kuantil + CategoricalNB.",
+            "SVM: RBF, C = 1, gamma = scale.",
+            "Binning dan scaling di dalam Pipeline, fit di training fold.",
+            "NB adalah classifier utama paper; SVM pembanding.",
+        ], ACCENT),
+        ("EVALUASI", [
+            "Stratified 3-fold, diulang 10 kali.",
+            "Metrik: akurasi, FPR (alarm palsu), FDR (kegagalan terdeteksi).",
+            "Dua protokol: paper-style dan leakage-free.",
+            "Metrik dilaporkan sebagai mean dan std antar-fold.",
+        ], ACCENT),
     ]
-    add_table(slide, rows, M, 1.62, W, [1.3, 2.5, 6.3, 2.13], row_h=0.74, size=9.5)
-    callout(slide, "Semua optimizer memakai fitness, data, dan anggaran yang sama. Setiap run memakai seed; "
-                   "ekstensi mengulang 30 seed untuk mengukur variansi.",
-            M, 5.48, W, 0.68, BLUE, 11)
-    bullets(slide, [
-        "GA adalah metode paper; PSO dan GWO adalah kontribusi kelompok.",
-        "GWO berjalan di ruang kontinu lalu dibinarisasi; PSO memakai sigmoid pada velocity.",
-    ], M, 6.3, W, 0.6, size=10.5)
+    cw = (W - 0.4) / 3
+    for i, (title, items, tone) in enumerate(cards):
+        left = M + i * (cw + 0.2)
+        rect(slide, left, 1.62, cw, 3.35, fill=WHITE, line=RULE)
+        rect(slide, left, 1.62, cw, 0.055, fill=tone)
+        tf = _box(slide, left + 0.18, 1.78, cw - 0.32, 0.3)
+        _run(tf.paragraphs[0], title, 9.5, tone, True, font=MONO)
+        bullets(slide, items, left + 0.2, 2.18, cw - 0.38, 2.6, size=10.5)
+    callout(slide, "Tier 2 di paper membuang 3 dari 12 fitur. Di data kami, ia justru membuang fitur terbaik — "
+                   "ini yang dibahas di slide analisis.", M, 5.25, W, 0.68, ACCENT, 11)
     add_footer(slide, n)
-    notes(slide, "Nafi", "Satu kalimat per optimizer. Tekankan anggaran identik supaya perbandingan adil.")
+    notes(slide, "Nazwar", "Tiga kotak: tier 2, classifier, evaluasi. Sebut bahwa threshold 0,5 adalah asumsi.")
 
 
 def slide_pipeline(prs, n):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_header(slide, "Alur pengerjaan", "Dari CSV mentah ke metrik, dengan tiga protokol evaluasi")
+    slide = new_slide(prs)
+    add_header(slide, "Replikasi · alur pengerjaan", "Dari CSV mentah ke metrik, tanpa kebocoran data",
+               section="BAGIAN 01")
     pipeline(slide, [
-        "Backblaze\nCSV harian", "build_dataset.py", "Dataset\n2.061 × 24", "Tier 1\noptimizer",
+        "Backblaze\nCSV harian", "build_dataset.py", "Dataset\n2.061 × 24", "Tier 1\nGA",
         "Tier 2\nsignificance", "Naive Bayes\n/ SVM", "3-fold CV",
     ], 1.65, 0.95, size=9.5)
-    cards = [
-        ("Paper-style", "Pilih fitur sekali di semua data, lalu cross-validate. Ini yang dilaporkan paper; "
-                        "skornya optimistis karena pemilihan sudah melihat data uji.", BLUE),
-        ("Leakage-free", "Pilih ulang fitur di setiap training fold; test fold tidak pernah dilihat. "
-                         "Lebih lambat, tetapi jujur.", GREEN),
-        ("Ekstensi", "Split tetap 2/3 selection dan 1/3 test. Optimizer hanya melihat 1.374 drive; "
-                     "687 drive test disimpan sampai akhir.", RED),
-    ]
-    cw = (W - 0.4) / 3
-    for i, (title, text, color) in enumerate(cards):
-        protocol_card(slide, title, text, M + i * (cw + 0.2), 3.05, cw, 1.9, color)
-    callout(slide, "Urutan ini yang membuat hasil bisa dipercaya: pilih fitur, latih model, baru ukur di data yang "
-                   "belum pernah dilihat proses seleksi.", M, 5.35, W, 0.7, BLUE, 11.5)
+    protocol_card(slide, "PAPER-STYLE",
+                  "Pilih fitur sekali di semua data, lalu cross-validate. Ini yang dilaporkan paper; skornya "
+                  "optimistis karena pemilihan sudah melihat data uji.\nDipakai untuk angka pembanding dengan paper.",
+                  M, 3.05, 5.95, 1.35, ACCENT)
+    protocol_card(slide, "LEAKAGE-FREE",
+                  "Pilih ulang fitur di setiap training fold; test fold tidak pernah dilihat. Lebih lambat, "
+                  "tetapi jujur. Kami melaporkan keduanya.\nDipakai untuk memastikan hasil tidak inflasi.",
+                  6.83, 3.05, 5.95, 1.35, ACCENT)
+    callout(slide, "Urutan ini yang membuat replikasi bisa dipercaya: pilih fitur, latih model, baru ukur di data "
+                   "yang belum pernah dilihat proses seleksi.", M, 4.7, W, 0.68, ACCENT, 11)
+    tf = _box(slide, M, 5.6, W, 0.26)
+    _run(tf.paragraphs[0], "Split 2/3–1/3 untuk perbandingan optimizer dibahas di Bagian 2.",
+         9, MUTED, font=MONO)
     add_footer(slide, n)
-    notes(slide, "Nafi", "Telusuri panah alur. Bedakan tiga protokol: paper-style, leakage-free, dan split ekstensi.")
-
-
-def slide_significance(prs, n):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_header(slide, "Metodologi · tier 2", "Skor signifikansi per fitur — dan mengapa ia menghukum fitur terbaik")
-    bullets(slide, [
-        "Tier 2 menilai satu fitur pada satu waktu, bukan sebagai kelompok seperti GA.",
-        "Skor = proporsi drive gagal yang nilainya lebih dekat ke rata-rata kelas gagal daripada ke rata-rata kelas sehat.",
-        "Threshold 0,5: fitur yang tidak lebih baik dari koin dibuang. Paper tidak menyebut angkanya; ini asumsi kami.",
-        "Jika semua fitur jatuh di bawah threshold, fitur dengan skor tertinggi tetap disimpan.",
-    ], M, 1.68, 6.5, 3.0, size=12)
-    formula_card(slide, [
-        ("skorⱼ = mean atas drive gagal i dari [ |xᵢⱼ − μ_gagalⱼ| < |xᵢⱼ − μ_sehatⱼ| ]", 12, BLUE, True),
-    ], M, 4.05, 6.5, 0.9)
-    rows = [
-        ["Fitur", "Skor", "Keputusan"],
-        ["#187 Reported Uncorrectable", "0,15", "buang"],
-        ["#197 Pending Sector", "0,11", "buang"],
-        ["#5 Reallocated Sector", "0,14", "buang"],
-        ["#189 High Fly Writes", "0,95", "simpan"],
-        ["#191 G-Sense Error Rate", "0,95", "simpan"],
-    ]
-    table = add_table(slide, rows, 7.55, 1.68, 5.23, [3.0, 1.0, 1.23], row_h=0.42, size=9.5)
-    for j in range(3):
-        table.cell(1, j).fill.fore_color.rgb = PALE_RED
-        table.cell(2, j).fill.fore_color.rgb = PALE_RED
-        table.cell(3, j).fill.fore_color.rgb = PALE_RED
-    callout(slide, "Penyebab: counter error bernilai 0 di mayoritas drive, termasuk sekitar separuh drive gagal. "
-                   "Beberapa outlier menarik rata-rata, sehingga drive gagal tipikal justru lebih dekat ke rata-rata sehat. "
-                   "Tier 2 jadi mempertahankan fitur yang salah pada data ini.",
-            M, 5.2, W, 1.05, RED, 10.5)
-    add_footer(slide, n)
-    notes(slide, "Nazwar", "Bacakan definisi skor. Jelaskan kenapa #187 dapat 0,15: distribusinya nol dan sangat skewed.")
+    notes(slide, "Nafi", "Telusuri pipeline. Bedakan paper-style dan leakage-free.")
 
 
 def slide_replication(prs, n):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_header(slide, "Evaluasi · replikasi", "Paper mengklaim 99%; implementasi persis formulanya memilih satu fitur")
+    slide = new_slide(prs)
+    add_header(slide, "Replikasi · hasil", "Paper klaim 99%; formula aslinya memilih satu fitur",
+               section="BAGIAN 01")
     rows = [
         ["Fitur", "Model", "Akurasi", "FPR", "FDR"],
         ["Semua 24 atribut", "NB", pct(ALL24["accuracy"]), pct(ALL24["fpr"]), pct(ALL24["fdr"])],
@@ -578,67 +628,121 @@ def slide_replication(prs, n):
         ["Paper: GA (12 fitur)", "NB", "92,0%", "0,92%", "72,0%"],
         ["Paper: final (9 fitur)", "NB", "99,01%", "0,24%", "98,4%"],
     ]
-    table = add_table(slide, rows, M, 1.6, W, [4.2, 1.2, 2.2, 2.2, 2.43], row_h=0.42, size=10)
-    for j in range(5):
-        table.cell(2, j).fill.fore_color.rgb = PALE_RED
+    table = add_table(slide, rows, M, 1.6, W, [4.2, 1.15, 2.2, 2.2, 2.48], row_h=0.42, size=10, mono_cols={2, 3, 4})
+    fill_row(table, 2, PALE_ACCENT)
     for i in (5, 6, 7):
-        for j in range(5):
-            table.cell(i, j).fill.fore_color.rgb = LIGHT
+        fill_row(table, i, PALE_TEAL)
     callout(slide, "FDR 35,8% vs klaim 98,4%. Bukan soal tuning: dengan mask satu fitur, classifier hanya menangkap "
                    "sepertiga drive yang benar-benar gagal. Versi leakage-free memberi cerita yang sama "
                    f"({pct(LEAK['accuracy'])} akurasi, {pct(LEAK['fdr'])} FDR).",
-            M, 5.25, W, 0.95, RED, 11)
+            M, 5.2, W, 0.9, ACCENT, 10.5)
     add_footer(slide, n)
-    notes(slide, "Nabil", "Bacakan baris GA kami dan baris klaim paper. Tegaskan selisihnya bukan overfitting, tapi perilaku fitness.")
+    notes(slide, "Nabil", "Baris merah muda = hasil kita; baris biru muda = klaim paper. Selisih FDR adalah intinya.")
 
 
 def slide_why(prs, n):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_header(slide, "Evaluasi · analisis", "Rasio compactness/separability secara struktural menyukai subset sangat kecil")
+    slide = new_slide(prs)
+    add_header(slide, "Replikasi · analisis", "Kenapa fitness paper ambruk ke satu fitur", section="BAGIAN 01")
     bullets(slide, [
-        "Menambah fitur menambah spread ke jarak dalam kelas, tetapi hanya menambah jarak antar-centroid jika kedua "
-        "rata-rata benar-benar berbeda.",
+        "Menambah fitur menambah spread ke jarak dalam kelas, tetapi hanya menambah jarak antar-centroid jika "
+        "kedua rata-rata benar-benar berbeda.",
         "Akibatnya satu fitur yang sangat baik (#187) mengalahkan kombinasi 12 fitur paper: 0,811 vs 0,955.",
         "GA dan GWO menemukan optimum yang sama di 30/30 seed; PSO meleset di sebagian run.",
-        "Random search justru mendeteksi lebih banyak kegagalan (FDR 43,5% vs 35,8%): mengoptimalkan fitness ini "
+        "Random search mendeteksi lebih banyak kegagalan (FDR 43,5% vs 35,8%): mengoptimalkan fitness ini "
         "membuat classifier lebih buruk.",
-        "Daftar GA paper berisi #3, #10, dan #187; tier 2 paper membuang tepat ketiganya. Konsisten dengan optimum "
-        "#187 plus bit konstan yang tidak berpengaruh.",
+        "Daftar GA paper berisi #3, #10, dan #187; tier 2 paper membuang tepat ketiganya.",
         "Kesimpulan: formulanya benar secara matematis, tetapi bukan proxy yang baik untuk kualitas klasifikasi.",
-    ], M, 1.68, 7.75, 5.0, size=12)
-    cards = [
+    ], M, 1.66, 7.65, 4.2, size=11.5)
+    stat_stack(slide, [
         ("0,811", "fitness #187 sendirian"),
         ("0,955", "fitness 12 fitur paper"),
         ("43,5% vs 35,8%", "FDR random search vs GA"),
-    ]
-    for i, (big, label) in enumerate(cards):
-        top = 1.72 + i * 1.28
-        card = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(8.55), Inches(top), Inches(4.23), Inches(1.08))
-        card.fill.solid()
-        card.fill.fore_color.rgb = LIGHT
-        card.line.fill.background()
-        flat(card)
-        tf = card.text_frame
-        tf.word_wrap = True
-        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-        tf.margin_left = tf.margin_right = Inches(0.14)
-        par = tf.paragraphs[0]
-        _run(par, big, 20, RED if i != 2 else BLUE, True)
-        par2 = tf.add_paragraph()
-        _run(par2, label, 10, MUTED)
+    ], 8.45, 1.66, 4.33, each=1.08, gap=0.14, tone=ACCENT)
+    callout(slide, "Ini yang memotivasi fitness alternatif di Bagian 2: optimasi yang lebih baik belum tentu "
+                   "classifier yang lebih baik.", M, 6.05, W, 0.6, TEAL, 11)
     add_footer(slide, n)
-    notes(slide, "Nabil", "Ini slide paling penting. Jelaskan mekanismenya pelan-pelan; angka 0,811 vs 0,955 adalah buktinya.")
+    notes(slide, "Nabil", "Slide paling penting di Bagian 1. Jelaskan mekanisme rasio, bukan cuma angkanya.")
 
 
-def slide_extension(prs, n):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_header(slide, "Evaluasi tiap algoritma", "Dengan fitness berbasis classifier, semua optimizer menemukan subset ~7 fitur")
-    tf = _box(slide, M, 1.58, 5.9, 0.3)
-    _run(tf.paragraphs[0], "Fitness paper (compactness / separability)", 11, BLUE, True)
-    tf = _box(slide, 6.7, 1.58, 5.9, 0.3)
-    _run(tf.paragraphs[0], "Fitness classifier (NB + ukuran)", 11, GREEN, True)
+def slide_divider(prs, n):
+    slide = new_slide(prs)
+    tf = _box(slide, 0.65, 0.85, 5.0, 2.3)
+    _run(tf.paragraphs[0], "02", 150, FAINT_ACCENT, True, font=MONO)
+    tf = _box(slide, 0.75, 3.05, 6.0, 0.3)
+    _run(tf.paragraphs[0], "BAGIAN KEDUA", 10, TEAL, True, font=MONO)
+    tf = _box(slide, 0.75, 3.38, 11.6, 1.0)
+    _run(tf.paragraphs[0], "Ekstensi: di luar paper", 38, INK, True)
+    tf = _box(slide, 0.75, 4.45, 10.8, 0.8)
+    _run(tf.paragraphs[0], "Mulai dari sini, semua hasil adalah kontribusi kelompok. Paper inti berhenti di "
+                           "Bagian 1; tidak ada klaim paper yang diubah.", 13, MUTED)
+    items = [
+        ("01", "Optimizer GWO dan PSO"),
+        ("02", "Fitness berbasis classifier"),
+        ("03", "Tes skenario terkontrol"),
+    ]
+    for i, (num, label) in enumerate(items):
+        x = 0.75 + i * 3.95
+        rect(slide, x, 5.62, 0.05, 0.5, fill=TEAL)
+        tf = _box(slide, x + 0.18, 5.6, 3.6, 0.6)
+        par = tf.paragraphs[0]
+        _run(par, num + "  ", 10, TEAL, True, font=MONO)
+        _run(par, label, 12, INK, True)
+    add_footer(slide, n)
+    notes(slide, "Nafi", "Transisi tegas. Semua slide setelah ini bertanda teal dan bukan bagian paper.")
 
-    def mini(top, left, summary, color):
+
+def slide_extension_method(prs, n):
+    slide = new_slide(prs)
+    add_header(slide, "Ekstensi · metodologi", "Dua perubahan di luar paper: optimizer baru dan fitness classifier",
+               tone=TEAL, section="BAGIAN 02")
+    rect(slide, M, 1.6, 6.35, 3.1, fill=WHITE, line=RULE)
+    rect(slide, M, 1.6, 0.055, 3.1, fill=TEAL)
+    tf = _box(slide, M + 0.22, 1.72, 5.95, 3.6)
+    par = tf.paragraphs[0]
+    _run(par, "YANG BERUBAH", 9, TEAL, True, font=MONO)
+    par = tf.add_paragraph()
+    par.space_before = Pt(8)
+    _run(par, "1. Optimizer", 11.5, INK, True)
+    par = tf.add_paragraph()
+    par.line_spacing = 1.05
+    _run(par, "GA → GA / PSO / GWO / random. Mask, data, dan anggaran tetap sama: 100 kandidat × 80 iterasi.",
+         10, INK)
+    par = tf.add_paragraph()
+    par.space_before = Pt(12)
+    _run(par, "2. Fitness", 11.5, INK, True)
+    par = tf.add_paragraph()
+    _run(par, "f(m) = 0,99 × balanced error + 0,01 × fitur terpakai", 11, TEAL, True, font=MONO)
+    par = tf.add_paragraph()
+    par.space_before = Pt(4)
+    _run(par, "balanced error = 1 − (FDR + (1 − FPR)) / 2, dihitung dengan inner 3-fold CV.", 9.5, MUTED)
+    rows = [
+        ["Optimizer", "Representasi", "Cara bergerak"],
+        ["GA", "bit mask", "crossover + mutasi + elitism"],
+        ["PSO", "posisi + velocity", "sigmoid(velocity), pbest/gbest"],
+        ["GWO", "kontinu [0,1]", "alpha/beta/delta, lalu binarisasi"],
+        ["Random", "mask acak", "sampling seragam"],
+    ]
+    add_table(slide, rows, 7.2, 1.6, 5.58, [1.15, 1.65, 2.78], row_h=0.62, size=9)
+    callout(slide, "GWO dan PSO bukan bagian paper inti. Paper hanya memakai GA; perbandingan ini inisiatif kelompok.",
+            M, 4.95, W, 0.68, TEAL, 11)
+    tf = _box(slide, M, 5.85, W, 0.26)
+    _run(tf.paragraphs[0], "Semua optimizer diukur dengan data split dan metrik yang sama.",
+         9, MUTED, font=MONO)
+    add_footer(slide, n)
+    notes(slide, "Rayyan", "Dua perubahan saja: optimizer dan fitness. Tekankan GWO/PSO di luar paper.")
+
+
+def slide_extension_results(prs, n):
+    slide = new_slide(prs)
+    add_header(slide, "Ekstensi · evaluasi tiap algoritma",
+               "Dengan fitness classifier, semua optimizer menemukan subset ~7 fitur",
+               tone=TEAL, section="BAGIAN 02")
+    tf = _box(slide, M, 1.58, 5.9, 0.26)
+    _run(tf.paragraphs[0], "FITNESS PAPER (COMPACTNESS / SEPARABILITY)", 9, ACCENT, True, font=MONO)
+    tf = _box(slide, 6.7, 1.58, 5.9, 0.26)
+    _run(tf.paragraphs[0], "FITNESS CLASSIFIER (NB + UKURAN)", 9, TEAL, True, font=MONO)
+
+    def mini(top, left, summary):
         rows = [["Opt", "Fitness", "#F", "Acc", "FPR", "FDR"]]
         for name in ("ga", "pso", "gwo", "random"):
             s = summary[name]
@@ -650,133 +754,120 @@ def slide_extension(prs, n):
                 pct(s["test"]["nb"]["fpr"]["mean"]),
                 pct(s["test"]["nb"]["fdr"]["mean"]),
             ])
-        return add_table(slide, rows, left, top, 5.9, [1.25, 1.35, 0.6, 0.95, 0.85, 0.9], row_h=0.37, size=8.5)
+        return add_table(slide, rows, left, top, 5.9, [1.15, 1.35, 0.6, 1.0, 0.85, 0.95],
+                         row_h=0.37, size=8.5, mono_cols={1, 2, 3, 4, 5})
 
-    mini(1.95, M, P, BLUE)
-    t2 = mini(1.95, 6.7, C, GREEN)
-    for j in range(6):
-        t2.cell(1, j).fill.fore_color.rgb = RGBColor(0xE8, 0xF3, 0xEC)
-
+    mini(1.9, M, P)
+    t2 = mini(1.9, 6.7, C)
+    fill_row(t2, 1, PALE_TEAL)
     callout(slide, f"Baseline semua 24 atribut: akurasi {pct(BASE['accuracy'])}, FPR {pct(BASE['fpr'])}, "
                    f"FDR {pct(BASE['fdr'])}. Semua mask classifier mengalahkannya pada drive uji.",
-            M, 4.1, W, 0.62, BLUE, 11)
+            M, 4.05, W, 0.6, TEAL, 10.5)
     bullets(slide, [
         f"GA: mean fitness terbaik dan variansi terkecil; GWO mencapai plateau paling cepat "
         f"({idn(C['gwo']['reached_at_iter']['mean'], 1)} iterasi vs GA {idn(C['ga']['reached_at_iter']['mean'], 1)}); "
         f"PSO paling lambat ({idn(C['pso']['reached_at_iter']['mean'], 1)}).",
         f"Pada test drive, keempat optimizer berada dalam 0,5 poin persentase pada semua metrik.",
-        f"Ukuran model NB turun dari {idn(TIM['all']['nb']['model_bytes'] / 1024, 1)} KB menjadi "
+        f"Model NB turun dari {idn(TIM['all']['nb']['model_bytes'] / 1024, 1)} KB menjadi "
         f"{idn(TIM['classifier/ga']['nb']['model_bytes'] / 1024, 1)} KB; inferensi "
         f"{idn(TIM['all']['nb']['us_per_sample'], 2)} → {idn(TIM['classifier/ga']['nb']['us_per_sample'], 2)} µs/drive.",
-        "Fitness paper tetap memilih 2–3 fitur dan FDR-nya rendah; fitness classifier memilih 7–9 fitur dan mendeteksi "
-        "lebih banyak kegagalan.",
-    ], M, 4.85, W, 2.1, size=11)
+        "Fitness paper tetap memilih 2–3 fitur dengan FDR rendah; fitness classifier memilih 7–9 fitur.",
+    ], M, 4.78, W, 2.0, size=10.5)
     add_footer(slide, n)
-    notes(slide, "Rayyan", "Bacakan dua tabel. Tekankan: tabel kiri fitness bagus tapi FDR jelek; tabel kanan lebih seimbang.")
+    notes(slide, "Rayyan", "Tabel kiri fitness bagus tapi FDR jelek; tabel kanan lebih seimbang. Semua mengalahkan baseline.")
 
 
 def slide_scenario(prs, n):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_header(slide, "Tes skenario", "Ubah hanya optimizer, tahan semua yang lain")
+    slide = new_slide(prs)
+    add_header(slide, "Ekstensi · tes skenario", "Ubah hanya optimizer, tahan semua yang lain",
+               tone=TEAL, section="BAGIAN 02")
     bullets(slide, [
         "Data split tetap (seed 0): 1.374 drive selection, 687 drive test.",
         "Fitness sama, anggaran sama (100 × 80 = 8.000 evaluasi), seed 0–29.",
         "Satu-satunya variabel yang berubah: algoritma pencarian.",
         "Metrik diukur pada test drive yang tidak pernah dilihat optimizer.",
         "Tujuannya bukan mencari pemenang, tetapi mengukur seberapa besar pengaruh optimizer.",
-    ], M, 1.68, 5.5, 3.4, size=12)
-    fit_picture(slide, "convergence", 6.25, 1.62, 6.5, 3.1)
-    tf = _box(slide, 6.25, 4.78, 6.5, 0.3)
-    _run(tf.paragraphs[0], "Kurva konvergensi: GWO cepat, PSO lambat, GA paling stabil.", 9.5, MUTED)
+    ], M, 1.68, 5.5, 3.4, size=11.5)
+    fit_picture(slide, FIG / "convergence.png", 6.25, 1.6, 6.5, 3.0)
+    tf = _box(slide, 6.25, 4.66, 6.5, 0.26)
+    _run(tf.paragraphs[0], "Kurva konvergensi: GWO cepat, PSO lambat, GA paling stabil.", 9, MUTED, font=MONO)
     callout(slide, "Hasil: pada test drive, perbedaan antar-optimizer < 0,5 pp. GA vs PSO p = 0,18 (tidak berbeda); "
-                   "GWO vs GA p = 0,004 (sedikit lebih buruk di akhir, tetapi konvergen ~2× lebih cepat). "
-                   "Perbedaan fitness 0,0004 lebih kecil dari resolusi 687 drive.",
-            M, 5.28, W, 1.0, GREEN, 10.5)
+                   "GWO vs GA p = 0,004 (sedikit lebih buruk di akhir, tetapi konvergen ~2× lebih cepat).",
+            M, 5.05, W, 0.9, TEAL, 10.5)
     callout(slide, "Kesimpulan: fitness menentukan, optimizer hanya memengaruhi kecepatan dan konsistensi.",
-            M, 6.42, W, 0.5, BLUE, 12)
+            M, 6.1, W, 0.5, TEAL, 12)
     add_footer(slide, n)
-    notes(slide, "Nafi", "Ini eksperimen terkontrol. Sebut satu variabel yang berubah dan hasil p-value-nya.")
+    notes(slide, "Nafi", "Eksperimen terkontrol: satu variabel berubah. Sebut p-value dan kesimpulannya.")
 
 
 def slide_findings(prs, n):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_header(slide, "Temuan & keterbatasan", "Tiga temuan, empat keterbatasan yang kami akui")
-    tf = _box(slide, M, 1.62, 6.0, 0.3)
-    _run(tf.paragraphs[0], "TEMUAN", 11, BLUE, True)
+    slide = new_slide(prs)
+    add_header(slide, "Temuan & keterbatasan", "Apa yang berhasil direplikasi, apa yang tidak",
+               section="PENUTUP")
+    section_label(slide, "Replikasi", M, 1.62)
     bullets(slide, [
-        "Replikasi tidak menghasilkan 99%. Fitness paper, diimplementasikan persis, ambruk ke satu fitur (#187).",
-        f"Fitness menentukan hasil: fitness classifier menaikkan akurasi {pct(BASE['accuracy'])} → "
-        f"{pct(C['ga']['test']['nb']['accuracy']['mean'])} dan FDR {pct(BASE['fdr'])} → "
-        f"{pct(C['ga']['test']['nb']['fdr']['mean'])} pada test drive.",
+        "Data kami cocok dengan paper: 561 vs 565 drive gagal, 1.500 sehat.",
+        "Daftar GA paper (12 fitur) mengalahkan semua 24 atribut: 86,8% vs 82,7% akurasi.",
+        "SVM mendeteksi kegagalan jauh lebih buruk daripada Naive Bayes, seperti di paper.",
+    ], M, 1.94, 7.2, 1.7, size=10.5)
+    section_label(slide, "Ekstensi (di luar paper)", M, 3.55, TEAL)
+    bullets(slide, [
+        f"Klaim 99% tidak tereproduksi: fitness paper memilih satu fitur, FDR {pct(GA1['fdr'])}.",
+        f"Fitness classifier menaikkan akurasi {pct(BASE['accuracy'])} → {pct(C['ga']['test']['nb']['accuracy']['mean'])} "
+        f"dan FDR {pct(BASE['fdr'])} → {pct(C['ga']['test']['nb']['fdr']['mean'])} pada test drive.",
         "Optimizer hampir tidak berpengaruh pada performa akhir; GWO hanya lebih cepat konvergen.",
-    ], M, 1.98, 6.0, 3.6, size=12)
-    tf = _box(slide, 6.92, 1.62, 5.86, 0.3)
-    _run(tf.paragraphs[0], "KETERBATASAN", 11, RED, True)
+    ], M, 3.87, 7.2, 2.1, size=10.5)
+    section_label(slide, "Keterbatasan", 8.1, 1.62, MUTED)
     bullets(slide, [
-        "Dataset hanya Seagate dan 24 atribut, bukan 42 seperti paper.",
-        "Protokol paper-style optimistis; kami juga melaporkan versi leakage-free.",
-        "Naive Bayes kami adalah CategoricalNB dengan 10 bin, bukan mvmn MATLAB.",
-        "Satu split test (seed 0); 30 seed hanya untuk optimizer, bukan split.",
-        "Threshold tier 2 = 0,5 adalah asumsi karena paper tidak menyebutnya.",
-    ], 6.92, 1.98, 5.86, 3.4, size=11.5)
-    stat_cards(slide, [
-        (f"{pct(BASE['accuracy'])} → {pct(C['ga']['test']['nb']['accuracy']['mean'])}", "akurasi NB pada test drive"),
-        (f"{pct(BASE['fpr'])} → {pct(C['ga']['test']['nb']['fpr']['mean'])}", "alarm palsu (FPR)"),
-        (f"{pct(BASE['fdr'])} → {pct(C['ga']['test']['nb']['fdr']['mean'])}", "kegagalan terdeteksi (FDR)"),
-    ], 4.05, 1.0)
-    callout(slide, "Yang kami klaim bukan 'mengalahkan paper', tetapi: metode paper tidak reprodusibel apa adanya pada "
-                   "data ini, dan penyebabnya bisa diisolasi ke fitness function.",
-            M, 5.75, W, 0.85, BLUE, 11.5)
+        "Dataset hanya Seagate dan 24 atribut, bukan 42.",
+        "Protokol paper-style optimistis; kami juga melaporkan leakage-free.",
+        "Naive Bayes kami CategoricalNB 10 bin, bukan mvmn MATLAB.",
+        "Satu split test (seed 0); 30 seed hanya untuk optimizer.",
+        "Threshold tier 2 = 0,5 adalah asumsi.",
+    ], 8.1, 1.94, 4.7, 3.9, size=10)
+    callout(slide, "Klaim kami bukan 'mengalahkan paper', tetapi: metode paper tidak reprodusibel apa adanya pada "
+                   "data ini, dan penyebabnya bisa diisolasi ke fitness function.", M, 6.05, W, 0.62, ACCENT, 10.5)
     add_footer(slide, n)
-    notes(slide, "Nafi", "Jujur soal keterbatasan. Klaim yang benar: masalahnya di fitness, bukan di optimizer.")
+    notes(slide, "Nafi", "Pisahkan hasil replikasi dan hasil ekstensi. Jujur soal keterbatasan.")
 
 
 def slide_team(prs, n):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_header(slide, "Pembagian tugas", "Lima orang, lima modul yang bisa ditunjuk di repo")
+    slide = new_slide(prs)
+    add_header(slide, "Pembagian tugas", "Lima orang, lima modul yang bisa ditunjuk di repo", section="PENUTUP")
     rows = [["Nama", "NRP", "Fokus presentasi", "File utama"]]
     for m in CFG["team"]:
         rows.append([m["name"], m["nrp"], m["focus"], m["files"]])
-    table = add_table(slide, rows, M, 1.62, W, [2.65, 1.35, 3.5, 4.73], row_h=0.62, size=9)
+    table = add_table(slide, rows, M, 1.62, W, [2.65, 1.35, 3.5, 4.73], row_h=0.62, size=9, mono_cols={1, 3})
     table.rows[0].height = Inches(0.4)
     callout(slide, "Pembagian mengikuti PRD awal proyek. Modul inti tetap dibangun bersama; tabel ini untuk "
                    "menentukan siapa menjawab pertanyaan pada bagian tertentu saat demo.",
-            M, 5.5, W, 0.75, BLUE, 11)
+            M, 5.5, W, 0.75, ACCENT, 10.5)
     add_footer(slide, n)
     notes(slide, "Nafi", "Sebut tiap orang dan file yang mereka kuasai. Ini peta untuk sesi tanya jawab.")
 
 
 def slide_close(prs, n):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(0.18), Inches(7.5))
-    bar.fill.solid()
-    bar.fill.fore_color.rgb = BLUE
-    bar.line.fill.background()
-    flat(bar)
-    tf = _box(slide, 0.9, 1.0, 11.7, 1.2)
-    _run(tf.paragraphs[0], "Terima kasih.", 36, INK, True)
-    tf = _box(slide, 0.9, 2.1, 11.7, 0.5)
-    _run(tf.paragraphs[0], "Pertanyaan dan diskusi dipersilakan.", 16, MUTED)
+    slide = new_slide(prs)
+    rect(slide, 0, 0, 0.16, 7.5, fill=ACCENT)
+    tf = _box(slide, 0.9, 0.95, 11.7, 0.9)
+    _run(tf.paragraphs[0], "Terima kasih.", 38, INK, True)
+    tf = _box(slide, 0.9, 1.95, 11.7, 0.4)
+    _run(tf.paragraphs[0], "Pertanyaan dan diskusi dipersilakan.", 15, MUTED)
     bullets(slide, [
         "Replikasi jujur lebih berharga daripada angka yang dipaksakan cocok.",
         "Fitness function adalah keputusan desain paling berpengaruh di pipeline ini.",
         "Optimizer yang lebih cepat tidak otomatis memberi classifier yang lebih baik.",
-    ], 0.9, 3.0, 11.6, 1.8, size=14)
-    card = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.9), Inches(5.05), Inches(11.6), Inches(1.0))
-    card.fill.solid()
-    card.fill.fore_color.rgb = LIGHT
-    card.line.fill.background()
-    flat(card)
-    tf = card.text_frame
-    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-    tf.margin_left = Inches(0.2)
+    ], 0.9, 2.9, 11.5, 1.5, size=13)
+    rect(slide, 0.9, 4.95, 11.5, 1.05, fill=WHITE, line=RULE)
+    rect(slide, 0.9, 4.95, 0.07, 1.05, fill=ACCENT)
+    tf = _box(slide, 1.15, 5.08, 11.0, 0.85)
     par = tf.paragraphs[0]
-    par.alignment = PP_ALIGN.LEFT
-    _run(par, "Repo: ", 12, MUTED, True)
-    _run(par, CFG["repo"], 12, BLUE, True)
+    _run(par, "REPO   ", 9, ACCENT, True, font=MONO)
+    _run(par, CFG["repo"], 11, INK, True, font=MONO)
     par2 = tf.add_paragraph()
-    par2.alignment = PP_ALIGN.LEFT
-    _run(par2, "Demo cepat: .venv/bin/python experiments/run_replication.py --synthetic", 10.5, MUTED)
+    par2.space_before = Pt(4)
+    _run(par2, "Demo cepat: .venv/bin/python experiments/run_replication.py --synthetic", 9, MUTED, font=MONO)
+    add_footer(slide, n)
     notes(slide, "Nafi", "Tutup dengan tiga takeaway, lalu buka sesi tanya jawab.")
 
 
@@ -787,19 +878,20 @@ def main():
     slide_title(prs)
     slide_agenda(prs, 2)
     slide_background(prs, 3)
-    slide_refs(prs, 4)
+    slide_paper(prs, 4)
     slide_dataset(prs, 5)
-    slide_fitness(prs, 6)
-    slide_optimizers(prs, 7)
+    slide_fitness_ga(prs, 6)
+    slide_tier2(prs, 7)
     slide_pipeline(prs, 8)
-    slide_significance(prs, 9)
-    slide_replication(prs, 10)
-    slide_why(prs, 11)
-    slide_extension(prs, 12)
-    slide_scenario(prs, 13)
-    slide_findings(prs, 14)
-    slide_team(prs, 15)
-    slide_close(prs, 16)
+    slide_replication(prs, 9)
+    slide_why(prs, 10)
+    slide_divider(prs, 11)
+    slide_extension_method(prs, 12)
+    slide_extension_results(prs, 13)
+    slide_scenario(prs, 14)
+    slide_findings(prs, 15)
+    slide_team(prs, 16)
+    slide_close(prs, 17)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(OUT))
     print(f"slides: {len(prs.slides._sldIdLst)}")
