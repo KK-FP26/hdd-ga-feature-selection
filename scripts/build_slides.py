@@ -436,7 +436,7 @@ def slide_background(prs, n):
     callout(slide, "Pertanyaan proyek: apakah subset yang dipilih benar-benar lebih baik, dan seberapa besar "
                    "pengaruh optimizer dibanding fitness function?", M, 5.9, W, 0.7, ACCENT, 11.5)
     add_footer(slide, n)
-    notes(slide, "Nafi", "Jelaskan SMART dengan contoh konkret, lalu klaim paper: 42 atribut menjadi 9.")
+    notes(slide, "Bima", "Jelaskan SMART dengan contoh konkret, lalu klaim paper: 42 atribut menjadi 9.")
 
 
 def slide_paper(prs, n):
@@ -611,7 +611,7 @@ def slide_pipeline(prs, n):
     _run(tf.paragraphs[0], "Split 2/3–1/3 untuk perbandingan optimizer dibahas di Bagian 2.",
          9, MUTED, font=MONO)
     add_footer(slide, n)
-    notes(slide, "Nafi", "Telusuri pipeline. Bedakan paper-style dan leakage-free.")
+    notes(slide, "Bima", "Telusuri pipeline. Bedakan paper-style dan leakage-free.")
 
 
 def slide_replication(prs, n):
@@ -637,7 +637,7 @@ def slide_replication(prs, n):
                    f"({pct(LEAK['accuracy'])} akurasi, {pct(LEAK['fdr'])} FDR).",
             M, 5.2, W, 0.9, ACCENT, 10.5)
     add_footer(slide, n)
-    notes(slide, "Nabil", "Baris merah muda = hasil kita; baris biru muda = klaim paper. Selisih FDR adalah intinya.")
+    notes(slide, "Nazwar", "Baris merah muda = hasil kita; baris biru muda = klaim paper. Selisih FDR adalah intinya.")
 
 
 def slide_why(prs, n):
@@ -688,7 +688,7 @@ def slide_divider(prs, n):
         _run(par, num + "  ", 10, TEAL, True, font=MONO)
         _run(par, label, 12, INK, True)
     add_footer(slide, n)
-    notes(slide, "Nafi", "Transisi tegas. Semua slide setelah ini bertanda teal dan bukan bagian paper.")
+    notes(slide, "Rayyan", "Transisi tegas. Semua slide setelah ini bertanda teal dan bukan bagian paper.")
 
 
 def slide_extension_method(prs, n):
@@ -797,7 +797,7 @@ def slide_scenario(prs, n):
     callout(slide, "Kesimpulan: fitness menentukan, optimizer hanya memengaruhi kecepatan dan konsistensi.",
             M, 6.1, W, 0.5, TEAL, 12)
     add_footer(slide, n)
-    notes(slide, "Nafi", "Eksperimen terkontrol: satu variabel berubah. Sebut p-value dan kesimpulannya.")
+    notes(slide, "Rayyan", "Eksperimen terkontrol: satu variabel berubah. Sebut p-value dan kesimpulannya.")
 
 
 def slide_findings(prs, n):
@@ -828,7 +828,7 @@ def slide_findings(prs, n):
     callout(slide, "Klaim kami bukan 'mengalahkan paper', tetapi: metode paper tidak reprodusibel apa adanya pada "
                    "data ini, dan penyebabnya bisa diisolasi ke fitness function.", M, 6.05, W, 0.62, ACCENT, 10.5)
     add_footer(slide, n)
-    notes(slide, "Nafi", "Pisahkan hasil replikasi dan hasil ekstensi. Jujur soal keterbatasan.")
+    notes(slide, "Nazwar", "Pisahkan hasil replikasi dan hasil ekstensi. Bagian ekstensi dibantu Rayyan. Jujur soal keterbatasan.")
 
 
 def slide_team(prs, n):
