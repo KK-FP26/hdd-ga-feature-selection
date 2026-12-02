@@ -14,5 +14,9 @@ data/processed/*
 # papers are copyrighted; keep local
 papers/*.pdf
 
+# real-result JSON is committed; synthetic outputs and PNGs are not
 results/*
 !results/.gitkeep
+!results/*.json
+results/*_synthetic*.json
+results/*_synthetic.png
