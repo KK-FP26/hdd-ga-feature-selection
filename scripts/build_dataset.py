@@ -2,18 +2,23 @@
 
     # once: download https://f001.backblazeb2.com/file/Backblaze-Hard-Drive-Data/data_2015.zip into data/raw/
     # and extract Jan-Sep:  bsdtar -xf data/raw/data_2015.zip -C data/raw --exclude '__MACOSX*' '2015/2015-0[1-9]-*'
-    python scripts/build_dataset.py                       # defaults reproduce our main dataset
+    python scripts/build_dataset.py                       # paper-literal defaults (561 failed drives)
     python scripts/build_dataset.py --value both          # raw + normalized columns
+    python scripts/build_dataset.py --preserve-failures \
+        --out data/processed/drives_1000.parquet          # keep ~1,000 failed drives
 
 Rules (each one is written into the data card, drives.meta.json):
   period       2015-01-01 .. 2015-09-30 (273 days), the paper's Q1-Q3 2015
   attributes   SMART attributes reported by >= `--min-coverage` of the failed-drive rows (45 exist in the files,
                several are almost never reported); value type `--value` (raw by default)
-  clean rows   a row is usable only if every kept attribute is present (the paper removed records with blank
-               fields) and power-on hours (smart_9_raw) <= 87,600 h = 10 years (the paper removed such records)
-  failed       every drive with failure == 1, using its failure-day row (the last day it was operational)
+  clean rows   by default a row is usable only if every kept attribute is present (the paper removed records with
+               blank fields) and power-on hours (smart_9_raw) <= 87,600 h = 10 years (the paper removed such
+               records). `--missing` and `--max-power-on-hours` relax this for the failure-preservation study.
+  failed       every drive with failure == 1, using its failure-day row (default) or the latest usable row on or
+               before that day (`--failed-row last-usable`)
   healthy      drives that never failed in the period; `--n-healthy` of them sampled at random, one random usable
                day each
+  `--n-failed` optionally caps the failed pool at N drives (deterministic, sampled with the seed).
 Same seed, same table.
 """
 
@@ -28,6 +33,8 @@ import numpy as np
 import pandas as pd
 
 MAX_POWER_ON_HOURS = 87_600  # 10 years
+MISSING_CHOICES = ("drop", "zero", "median")
+FAILED_ROW_CHOICES = ("failure-day", "last-usable")
 
 
 def main() -> None:
@@ -35,12 +42,28 @@ def main() -> None:
     ap.add_argument("--raw", default="data/raw", help="folder with 2015/*.csv (or the cached 2015_q1q3.parquet)")
     ap.add_argument("--out", default="data/processed/drives.parquet")
     ap.add_argument("--n-healthy", type=int, default=1500)
+    ap.add_argument("--n-failed", type=int, default=None, help="cap the failed pool at N drives (seed-sampled)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--value", choices=["raw", "normalized", "both"], default="raw")
     ap.add_argument("--min-coverage", type=float, default=0.5)
     ap.add_argument("--start", default="2015-01-01")
     ap.add_argument("--end", default="2015-09-30")
+    ap.add_argument("--missing", choices=MISSING_CHOICES, default="drop",
+                    help="blank values in kept attributes: drop the row (paper), fill 0, or fill the column median")
+    ap.add_argument("--max-power-on-hours", type=int, default=MAX_POWER_ON_HOURS,
+                    help="drop rows above this many power-on hours; 0 disables the cap")
+    ap.add_argument("--failed-row", choices=FAILED_ROW_CHOICES, default="failure-day",
+                    help="failed drive's row: its failure-day row, or the latest usable row on/before it")
+    ap.add_argument("--preserve-failures", action="store_true",
+                    help="preset for the 1,000-failure dataset: median fill, no hours cap, latest usable failed row")
     args = ap.parse_args()
+    if args.preserve_failures:
+        if args.missing == "drop":
+            args.missing = "median"
+        if args.max_power_on_hours == MAX_POWER_ON_HOURS:
+            args.max_power_on_hours = 0
+        if args.failed_row == "failure-day":
+            args.failed_row = "last-usable"
 
     con = duckdb.connect()
     cache = Path(args.raw) / "2015_q1q3.parquet"
@@ -58,13 +81,48 @@ def main() -> None:
     features = [f"smart_{i}_{s}" for i in ids for s in suffixes]
     print(f"{len(ids)} of {len(raw_cols)} SMART attributes reported by >= {args.min_coverage:.0%} of failures -> {len(features)} features")
 
-    usable = " AND ".join(f"smart_{i}_raw IS NOT NULL" for i in ids) + f" AND smart_9_raw <= {MAX_POWER_ON_HOURS}"
+    complete = " AND ".join(f"{f} IS NOT NULL" for f in features)
+    hours = f"smart_9_raw <= {args.max_power_on_hours}" if args.max_power_on_hours > 0 else "TRUE"
+    # A row is usable for the selected policy. With imputation, only the hours rule applies; blanks are filled later.
+    usable = f"({complete}) AND ({hours})" if args.missing == "drop" else f"({hours})"
+    complete_t = " AND ".join(f"t.{f} IS NOT NULL" for f in features)
+    hours_t = f"t.smart_9_raw <= {args.max_power_on_hours}" if args.max_power_on_hours > 0 else "TRUE"
+    usable_t = f"({complete_t}) AND ({hours_t})" if args.missing == "drop" else f"({hours_t})"
     cols = ", ".join(["serial_number", "model", "date"] + features)
+    cols_t = ", ".join(["t.serial_number", "t.model", "t.date"] + features)
 
-    # 2. failed drives: the failure-day row
+    # 2. failed drives: failure-day row, or the latest usable row on/before the failure date
     n_failed_all = con.execute("SELECT count(DISTINCT serial_number) FROM t WHERE failure = 1").fetchone()[0]
-    failed = con.execute(f"SELECT {cols}, 1 AS label FROM t WHERE failure = 1 AND {usable} ORDER BY serial_number").fetchdf()
+    n_failed_blank = con.execute(
+        f"SELECT count(DISTINCT serial_number) FROM t WHERE failure = 1 AND NOT ({complete}) AND ({hours})"
+    ).fetchone()[0]
+    n_failed_hours = con.execute(
+        f"SELECT count(DISTINCT serial_number) FROM t WHERE failure = 1 AND NOT ({hours})"
+    ).fetchone()[0]
+    if args.failed_row == "failure-day":
+        failed = con.execute(
+            f"SELECT {cols}, 1 AS label FROM t WHERE failure = 1 AND {usable} ORDER BY serial_number"
+        ).fetchdf()
+    else:
+        failed = con.execute(
+            f"""WITH f AS (
+                    SELECT serial_number, min(date) AS failure_date
+                    FROM t WHERE failure = 1 GROUP BY serial_number
+                )
+                SELECT {cols_t}, 1 AS label
+                FROM t JOIN f USING (serial_number)
+                WHERE t.date <= f.failure_date AND {usable_t}
+                QUALIFY row_number() OVER (PARTITION BY t.serial_number ORDER BY t.date DESC) = 1
+                ORDER BY t.serial_number"""
+        ).fetchdf()
     failed = failed.drop_duplicates("serial_number", keep="last")
+    n_failed_pool = len(failed)
+    n_failed_capped = 0
+    if args.n_failed is not None and len(failed) > args.n_failed:
+        n_failed_capped = len(failed) - args.n_failed
+        rng_failed = np.random.default_rng(args.seed + 10_000)
+        idx = np.sort(rng_failed.choice(len(failed), size=args.n_failed, replace=False))
+        failed = failed.iloc[idx].reset_index(drop=True)
 
     # 3. healthy drives: never failed in the period, have at least one usable day
     healthy_ids = [s for (s,) in con.execute(
@@ -84,6 +142,16 @@ def main() -> None:
 
     df = pd.concat([failed, healthy], ignore_index=True)
     df[features] = df[features].astype("float64")
+    median_note = None
+    if args.missing == "zero":
+        df[features] = df[features].fillna(0.0)
+    elif args.missing == "median":
+        median_sql = ", ".join(f'median({f}) AS "{f}"' for f in features)
+        medians = con.execute(f"SELECT {median_sql} FROM t WHERE ({hours})").fetchdf().iloc[0]
+        df[features] = df[features].fillna(medians).fillna(0.0)
+        median_note = "column median over all rows in range (hours-capped); remaining all-null columns filled with 0"
+    if df[features].isna().any().any():
+        raise ValueError("imputation left NaNs; check --missing and the selected features")
     df["date"] = df["date"].astype(str)
 
     out = Path(args.out)
@@ -105,16 +173,38 @@ def main() -> None:
         "min_coverage": args.min_coverage,
         "attribute_coverage_in_failures": {f"smart_{c[6:-4]}": round(float(cov[c]), 3) for c in raw_cols},
         "features": features,
-        "row_rule": "failed: failure-day row; healthy: one random usable day",
-        "missing_values": "rows with any blank kept attribute are unusable (dropped); no filling",
-        "outliers": f"rows with smart_9_raw > {MAX_POWER_ON_HOURS} h dropped",
+        "row_rule": (
+            "failed: failure-day row; healthy: one random usable day"
+            if args.failed_row == "failure-day"
+            else "failed: latest usable row on/before the failure date; healthy: one random usable day"
+        ),
+        "missing_values": {
+            "drop": "rows with any blank kept attribute are unusable (dropped); no filling",
+            "zero": "blank kept attributes filled with 0",
+            "median": median_note,
+        }[args.missing],
+        "outliers": (
+            f"rows with smart_9_raw > {args.max_power_on_hours} h dropped"
+            if args.max_power_on_hours > 0 else "no power-on-hours cap"
+        ),
+        "failed_retention": {
+            "n_failed_in_period": int(n_failed_all),
+            "n_failed_blank_failure_rows": int(n_failed_blank),
+            "n_failed_over_hours_cap": int(n_failed_hours),
+            "n_failed_pool_after_row_policy": int(n_failed_pool),
+            "n_failed_kept": int(len(failed)),
+            "n_failed_capped": int(n_failed_capped),
+        },
         "n_models": {"failed": int(models.get(1, 0)), "healthy": int(models.get(0, 0))},
         "top_models": top_models,
         "seed": args.seed,
+        "preserve_failures": bool(args.preserve_failures),
     }
     out.with_suffix(".meta.json").write_text(json.dumps(meta, indent=1))
     print(f"wrote {out}: {len(failed)} failed + {len(healthy)} healthy = {len(df)} drives, {len(features)} features")
-    print(f"failed drives dropped for blanks/outliers: {n_failed_all - len(failed)} of {n_failed_all}")
+    print(f"failed drives in period: {n_failed_all}; failure rows with blanks: {n_failed_blank}; "
+          f"over hours cap: {n_failed_hours}; pool after row policy: {n_failed_pool}; kept: {len(failed)}"
+          + (f" (capped by {n_failed_capped})" if n_failed_capped else ""))
 
 
 if __name__ == "__main__":

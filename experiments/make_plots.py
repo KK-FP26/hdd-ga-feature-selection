@@ -107,8 +107,10 @@ def plot_comparison(res: dict, path: Path) -> Path:
         ("n_selected", "features selected", lambda r: r["n_selected"]),
         ("fdr", "test FDR, Naive Bayes (higher is better)", lambda r: r["test"]["nb"]["fdr"]),
         ("fpr", "test FPR, Naive Bayes (lower is better)", lambda r: r["test"]["nb"]["fpr"]),
+        ("rf_fdr", "test FDR, Random Forest (higher is better)", lambda r: r["test"]["rf"]["fdr"]),
+        ("silhouette", "test silhouette (higher is better)", lambda r: r["test"]["silhouette"]),
     ]
-    fig, axes = plt.subplots(len(kinds), len(metrics), figsize=(15, 3.6 * len(kinds)), squeeze=False)
+    fig, axes = plt.subplots(len(kinds), len(metrics), figsize=(18, 3.6 * len(kinds)), squeeze=False)
     rng = np.random.default_rng(0)
     for row, kind in zip(axes, kinds):
         names = list(res["summary"][kind])
@@ -126,7 +128,8 @@ def plot_comparison(res: dict, path: Path) -> Path:
     base = res["baseline_all_features_test"]["nb"]
     fig.text(0.0, -0.02, f"Each dot is one seed; black line = median. Test set = {res['config']['n_test']} drives no "
              f"optimizer saw. All {res['config']['n_features']} features, Naive Bayes: FDR {base['fdr']:.2f}, "
-             f"FPR {base['fpr']:.2f}.", color=INK2, fontsize=9)
+             f"FPR {base['fpr']:.2f}. Silhouette is mask-level (z-scored selected columns, Euclidean); "
+             f"higher = tighter and better separated.", color=INK2, fontsize=9)
     fig.tight_layout(h_pad=3)
     fig.savefig(path)
     plt.close(fig)
@@ -173,8 +176,8 @@ def plot_timing(res: dict, path: Path) -> Path:
         for name in res["summary"][kind]:
             key = f"{kind}/{name}"
             rows.append((key, f"{LABELS[name]}, {kind} fitness ({timing[key]['nb']['n_features']})", COLORS[name]))
-    fig, axes = plt.subplots(1, 2, figsize=(12, 0.34 * len(rows) + 1.4), sharey=True)
-    for ax, model, title in zip(axes, ("nb", "svm"), ("Naive Bayes", "SVM")):
+    fig, axes = plt.subplots(1, 3, figsize=(16, 0.34 * len(rows) + 1.4), sharey=True)
+    for ax, model, title in zip(axes, ("nb", "svm", "rf"), ("Naive Bayes", "SVM", "Random Forest")):
         ys = np.arange(len(rows))[::-1]
         for y, (key, _, color) in zip(ys, rows):
             if key is None:
@@ -202,7 +205,8 @@ def make_all(json_path: str | Path, outdir: str | Path | None = None) -> list[Pa
     json_path = Path(json_path)
     res = json.loads(json_path.read_text())
     outdir = Path(outdir) if outdir else json_path.parent
-    suffix = "_synthetic" if res["config"]["synthetic"] else ""
+    tag = res["config"].get("tag") or ("synthetic" if res["config"]["synthetic"] else "real")
+    suffix = "" if tag == "real" else f"_{tag}"
     return [
         plot_convergence(res, outdir / f"convergence{suffix}.png"),
         plot_comparison(res, outdir / f"comparison{suffix}.png"),

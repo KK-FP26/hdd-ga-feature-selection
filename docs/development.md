@@ -25,8 +25,10 @@ Rules and commands for anyone editing the code (humans and AI assistants). The v
 pip install -e ".[dev,data]"
 pytest
 python scripts/build_dataset.py                    # needs data/raw/2015/*.csv, see 04-data.md
-python experiments/run_replication.py [--synthetic] [--raw-fitness] [--optimizer ga|pso|gwo|random]
-python experiments/run_extension.py [--synthetic]
+python scripts/build_dataset.py --missing median --max-power-on-hours 0 --n-failed 1000 \
+    --out data/processed/drives_1000.parquet        # 1,000-failure variant
+python experiments/run_replication.py [--synthetic] [--raw-fitness] [--optimizer ga|pso|gwo|random] [--data PATH]
+python experiments/run_extension.py [--synthetic] [--data PATH]
 ```
 
 ## Workflow

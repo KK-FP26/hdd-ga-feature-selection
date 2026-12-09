@@ -8,8 +8,8 @@ Backblaze daily CSVs
    -> tier 1: optimizer     GA (paper) / PSO / GWO / random search choose a subset of attributes
                             by minimizing the fitness function
    -> tier 2: significance  drop chosen attributes that individually say little about failure
-   -> classifier            Naive Bayes (paper's choice) or SVM (paper's comparison)
-   -> evaluation            3-fold cross-validation, repeated 10x -> accuracy, FPR, FDR
+   -> classifier            Naive Bayes (paper's choice), SVM (paper's comparison), Random Forest (extension)
+   -> evaluation            3-fold cross-validation, repeated 10x -> accuracy, FPR, FDR, silhouette
 ```
 
 ## The words you need
@@ -110,6 +110,8 @@ a coin flip"). If every feature would be dropped, the best-scoring one is kept.
 - **Naive Bayes** (the paper's choice). The paper uses MATLAB's "multivariate multinomial" option, which treats each
   feature as categories. Our closest equivalent: cut each feature into 10 equal-count bins, then a categorical Naive Bayes.
 - **SVM** (the paper's comparison): standardize, then an RBF-kernel SVM with default settings.
+- **Random Forest** (extension): 200 trees, fixed seed, one job. It makes no independence assumption and needs no
+  scaling, so it is a useful check that the selected features help a nonlinear tabular model, not only NB.
 
 Binning and scaling are learned on the training part of each fold only, so the test fold never leaks into them.
 
@@ -123,6 +125,20 @@ Two protocols:
   It is optimistic, because the feature choice has already seen the test drives.
 - **leakage-free**: re-run the whole selection inside every training fold. Honest, slower.
 
+## Silhouette index (`silhouette_index` in `src/hddfs/evaluate.py`)
+
+A bounded, distance-based measure of how well the two classes separate in the selected feature space. For drive i:
+
+- `a(i)` = mean Euclidean distance to the other drives of the same class;
+- `b(i)` = mean Euclidean distance to the drives of the other class;
+- `s(i) = (b(i) - a(i)) / max(a(i), b(i))`; the index is the mean over all drives.
+
+Range **[-1, 1]**, higher is better. We z-score the selected columns first, for the same reason as the paper fitness:
+raw SMART counters differ by orders of magnitude (#9 power-on hours vs #194 temperature). The index is reported on
+each test fold and for each optimizer's final mask. It is a *metric*, not a fitness: computing it costs O(n^2) per
+mask, too much for 8,000 fitness evaluations per run. It complements accuracy because it looks at the geometry of the
+classes rather than at a classifier's decisions.
+
 ## Timing (`src/hddfs/timing.py`)
 
 The paper says fewer features means faster models but never measures it. We fit a model once, then time `predict` 30
@@ -132,8 +148,25 @@ size in bytes.
 ## Scripts
 
 - `scripts/build_dataset.py`: Backblaze CSVs -> `data/processed/drives.parquet` + a data card. See `04-data.md`.
-- `experiments/run_replication.py`: GA -> tier 2 -> NB/SVM, both protocols; prints tables, saves `results/*.json`.
+- `experiments/run_replication.py`: GA -> tier 2 -> NB/SVM/RF, both protocols; prints tables (including silhouette),
+  saves `results/*.json`.
 - `experiments/run_extension.py`: both fitness functions x every optimizer x 30 seeds. Drives are split once into 2/3
   "selection" drives (the only ones optimizers see) and 1/3 "test" drives; each run's mask is scored on the test drives
-  with NB and SVM. Saves `results/extension.json` and the plots.
+  with NB, SVM and RF, plus silhouette. Saves `results/extension.json` and the plots. With `--data PATH` it reads a
+  different processed table and writes a tagged result file.
 - `experiments/make_plots.py`: redraws the plots from `results/extension.json` without re-running anything.
+
+## Dataset variants (`scripts/build_dataset.py`)
+
+The default table is the paper-literal one: rows with any blank kept attribute are dropped and power-on hours above
+10 years are removed, leaving 561 failed + 1,500 healthy drives. For experiments that need more failures, the builder
+can fill blanks with the column median and lift the hours cap. The 1,000-failure table is built with:
+
+```bash
+python scripts/build_dataset.py --missing median --max-power-on-hours 0 \
+    --n-failed 1000 --out data/processed/drives_1000.parquet
+```
+
+That keeps the failure-day row (the natural detection snapshot) and caps the 1,146 eligible failed drives at 1,000 with
+a seeded sample. `--preserve-failures` keeps all 1,146; `docs/04-data.md` lists every variant and why the default stays
+paper-literal.

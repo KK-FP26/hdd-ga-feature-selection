@@ -41,6 +41,18 @@ drives ourselves, so our numbers will differ. Be honest about the gap in the sli
   standard deviation, as the GWO paper does for its benchmarks. The case-study paper reports no variance.
 - **Measure inference cost.** The case-study paper motivates feature selection by speed but never measures it. We
   measure inference time per sample and model size for all features vs. selected features.
+- **Add a second geometry metric.** The **silhouette index** measures how tight and separated the two classes are in
+  the selected feature space (range [-1, 1], higher is better). It is reported on every test fold and every final mask.
+- **Add a model.** **Random Forest** (200 trees, fixed seed) checks that the selected features help a nonlinear,
+  scale-free tabular model, not only Naive Bayes.
+- **Keep more failures.** The paper-literal cleaning leaves 561 failed drives. A documented, optional dataset keeps
+  **1,000 failed drives** (median fill of blanks, no 10-year power-on-hours cap, seeded cap), so the extension is not
+  limited by the 561-drive replication table. `docs/04-data.md` records every variant.
+
+Results of the extension additions (`05-findings.md` §6-8): Random Forest with all 24 attributes is the strongest model
+(91.9% held-out accuracy, 73.8% FDR), and the NB-tuned classifier fitness does not improve it; silhouette is highest for
+the degenerate one-feature mask, so it describes class geometry rather than detection. The 1,000-failure table keeps the
+same conclusions but shifts the class prior, so its raw accuracy is not comparable with the 561-drive table.
 
 The replication is the graded core. The extension is the bonus; do not let it endanger the replication.
 
@@ -55,7 +67,7 @@ Backblaze CSVs -> build_dataset -> Dataset(X, y, feature_names)
                                       |
               significance prune -> final_mask
                                       |
-              NB / SVM, 3-fold CV -> accuracy, FPR, FDR
+              NB / SVM / RF, 3-fold CV -> accuracy, FPR, FDR, silhouette
                                       |
               30-seed runs, convergence plots, timing -> results/
 ```
@@ -74,6 +86,8 @@ Plain-words explanation of every box: `03-how-it-works.md`. Results and differen
   stats, so reaching exactly 42 may not be possible. Use a consistent set, document it, and do not hardcode 42 anywhere
   in the code: use `X.shape[1]`.
 - **Class imbalance.** Even after under-sampling, failed drives are the minority. Report FDR and FPR, not accuracy alone.
+  The 1,000-failure table is 40% failed (1,000/2,500), so do not compare its raw accuracy with the 27%-failed table
+  without saying which table produced it.
 
 ## Out of scope
 

@@ -5,10 +5,30 @@ from __future__ import annotations
 from typing import Callable, Optional
 
 import numpy as np
-from sklearn.metrics import confusion_matrix
+from sklearn.metrics import confusion_matrix, silhouette_score
 from sklearn.model_selection import RepeatedStratifiedKFold
 
+from .fitness import zscore
 from .models import make_model
+
+
+def silhouette_index(X: np.ndarray, y: np.ndarray, mask: np.ndarray, standardize: bool = True) -> float:
+    """Silhouette index of the selected features: mean (b - a) / max(a, b) over all drives.
+
+    a = mean distance to the other drives of the same class, b = mean distance to the drives of the other
+    class. Range [-1, 1]; higher means tighter, better separated clusters. Distances are Euclidean and, by
+    default, computed after z-scoring the selected columns (raw SMART counters differ by orders of magnitude).
+    Returns NaN for an empty mask or a single class (the index is undefined).
+    """
+    mask = np.asarray(mask, dtype=bool)
+    if not mask.any():
+        return float("nan")
+    Z = X[:, mask]
+    if standardize:
+        Z = zscore(Z)
+    if len(np.unique(y)) < 2:
+        return float("nan")
+    return float(silhouette_score(Z, y, metric="euclidean"))
 
 
 def rates(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
@@ -38,7 +58,7 @@ def cross_validate(
     `n_repeats` > 1 repeats the stratified k-fold with different shuffles (the paper: 3 folds x 10 iterations).
     """
     skf = RepeatedStratifiedKFold(n_splits=n_splits, n_repeats=n_repeats, random_state=seed)
-    per_fold: dict[str, list[float]] = {"accuracy": [], "fpr": [], "fdr": [], "n_features": []}
+    per_fold: dict[str, list[float]] = {"accuracy": [], "fpr": [], "fdr": [], "silhouette": [], "n_features": []}
     for tr, te in skf.split(X, y):
         m = select_inside_folds(X[tr], y[tr]) if select_inside_folds is not None else mask
         m = np.asarray(m, dtype=bool)
@@ -46,9 +66,10 @@ def cross_validate(
         r = rates(y[te], model.predict(X[te][:, m]))
         for k, v in r.items():
             per_fold[k].append(float(v))
+        per_fold["silhouette"].append(silhouette_index(X[te], y[te], m))
         per_fold["n_features"].append(int(m.sum()))
     out = {}
-    for k in ("accuracy", "fpr", "fdr"):
+    for k in ("accuracy", "fpr", "fdr", "silhouette"):
         out[k] = float(np.mean(per_fold[k]))
         out[f"{k}_std"] = float(np.std(per_fold[k]))
     out["n_features"] = float(np.mean(per_fold["n_features"]))

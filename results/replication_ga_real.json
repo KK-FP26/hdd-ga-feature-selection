@@ -1,6 +1,7 @@
 {
  "data": {
   "synthetic": false,
+  "path": null,
   "meta": {
    "source": "Backblaze Drive Stats (https://www.backblaze.com/drivestats), cite Backblaze",
    "period": [
@@ -91,6 +92,14 @@
    "row_rule": "failed: failure-day row; healthy: one random usable day",
    "missing_values": "rows with any blank kept attribute are unusable (dropped); no filling",
    "outliers": "rows with smart_9_raw > 87600 h dropped",
+   "failed_retention": {
+    "n_failed_in_period": 1146,
+    "n_failed_blank_failure_rows": 582,
+    "n_failed_over_hours_cap": 1,
+    "n_failed_pool_after_row_policy": 561,
+    "n_failed_kept": 561,
+    "n_failed_capped": 0
+   },
    "n_models": {
     "failed": 6,
     "healthy": 6
@@ -103,10 +112,12 @@
     "ST33000651AS": 19,
     "ST1500DL003": 14
    },
-   "seed": 0
+   "seed": 0,
+   "preserve_failures": false
   },
   "n": 2061,
-  "n_failed": 561
+  "n_failed": 561,
+  "tag": "real"
  },
  "optimizer": "ga",
  "seed": 0,
@@ -132,6 +143,8 @@
    "fpr_std": 0.02211324389490505,
    "fdr": 0.6431372549019607,
    "fdr_std": 0.028428997604191986,
+   "silhouette": 0.16168982777972293,
+   "silhouette_std": 0.018655117275776813,
    "n_features": 24.0
   },
   {
@@ -144,6 +157,22 @@
    "fpr_std": 0.009394087975364554,
    "fdr": 0.29073083778966125,
    "fdr_std": 0.07239995723300166,
+   "silhouette": 0.16168982777972293,
+   "silhouette_std": 0.018655117275776813,
+   "n_features": 24.0
+  },
+  {
+   "protocol": "paper",
+   "features": "all (24)",
+   "model": "rf",
+   "accuracy": 0.9113537117903932,
+   "accuracy_std": 0.007576136058033823,
+   "fpr": 0.02486666666666667,
+   "fpr_std": 0.006566243641196659,
+   "fdr": 0.7408199643493759,
+   "fdr_std": 0.025337036593556385,
+   "silhouette": 0.16168982777972293,
+   "silhouette_std": 0.018655117275776813,
    "n_features": 24.0
   },
   {
@@ -156,6 +185,8 @@
    "fpr_std": 0.003295788558482207,
    "fdr": 0.358288770053476,
    "fdr_std": 0.035012107270807453,
+   "silhouette": 0.5003433817840175,
+   "silhouette_std": 0.011005657048739733,
    "n_features": 1.0
   },
   {
@@ -168,6 +199,22 @@
    "fpr_std": 0.003612324582438418,
    "fdr": 0.22228163992869876,
    "fdr_std": 0.10387447222593912,
+   "silhouette": 0.5003433817840175,
+   "silhouette_std": 0.011005657048739733,
+   "n_features": 1.0
+  },
+  {
+   "protocol": "paper",
+   "features": "ga (1)",
+   "model": "rf",
+   "accuracy": 0.8541969917515769,
+   "accuracy_std": 0.007657116967084004,
+   "fpr": 0.010666666666666668,
+   "fpr_std": 0.0030695638488590234,
+   "fdr": 0.49286987522281644,
+   "fdr_std": 0.029487290271509866,
+   "silhouette": 0.5003433817840175,
+   "silhouette_std": 0.011005657048739733,
    "n_features": 1.0
   },
   {
@@ -180,6 +227,8 @@
    "fpr_std": 0.003295788558482207,
    "fdr": 0.358288770053476,
    "fdr_std": 0.035012107270807453,
+   "silhouette": 0.5003433817840175,
+   "silhouette_std": 0.011005657048739733,
    "n_features": 1.0
   },
   {
@@ -192,6 +241,22 @@
    "fpr_std": 0.003612324582438418,
    "fdr": 0.22228163992869876,
    "fdr_std": 0.10387447222593912,
+   "silhouette": 0.5003433817840175,
+   "silhouette_std": 0.011005657048739733,
+   "n_features": 1.0
+  },
+  {
+   "protocol": "paper",
+   "features": "ga+tier2 (1)",
+   "model": "rf",
+   "accuracy": 0.8541969917515769,
+   "accuracy_std": 0.007657116967084004,
+   "fpr": 0.010666666666666668,
+   "fpr_std": 0.0030695638488590234,
+   "fdr": 0.49286987522281644,
+   "fdr_std": 0.029487290271509866,
+   "silhouette": 0.5003433817840175,
+   "silhouette_std": 0.011005657048739733,
    "n_features": 1.0
   },
   {
@@ -204,6 +269,8 @@
    "fpr_std": 0.01225941814823743,
    "fdr": 0.653475935828877,
    "fdr_std": 0.029914676215041975,
+   "silhouette": 0.22054175207567633,
+   "silhouette_std": 0.025276716124007215,
    "n_features": 12.0
   },
   {
@@ -216,6 +283,22 @@
    "fpr_std": 0.01168170459403174,
    "fdr": 0.309982174688057,
    "fdr_std": 0.0901666583457676,
+   "silhouette": 0.22054175207567633,
+   "silhouette_std": 0.025276716124007215,
+   "n_features": 12.0
+  },
+  {
+   "protocol": "paper",
+   "features": "paper GA (12)",
+   "model": "rf",
+   "accuracy": 0.8999029597282873,
+   "accuracy_std": 0.006635206192382981,
+   "fpr": 0.025800000000000003,
+   "fpr_std": 0.006498204880324003,
+   "fdr": 0.7012477718360072,
+   "fdr_std": 0.023784604355252658,
+   "silhouette": 0.22054175207567633,
+   "silhouette_std": 0.025276716124007215,
    "n_features": 12.0
   },
   {
@@ -228,6 +311,8 @@
    "fpr_std": 0.014627219679609503,
    "fdr": 0.531729055258467,
    "fdr_std": 0.019802148584699388,
+   "silhouette": 0.20191793252965443,
+   "silhouette_std": 0.027866480179781605,
    "n_features": 9.0
   },
   {
@@ -240,55 +325,23 @@
    "fpr_std": 0.01171589613398063,
    "fdr": 0.27433155080213906,
    "fdr_std": 0.09904988699065673,
+   "silhouette": 0.20191793252965443,
+   "silhouette_std": 0.027866480179781605,
    "n_features": 9.0
   },
   {
-   "protocol": "leakage_free",
-   "features": "ga",
-   "model": "nb",
-   "accuracy": 0.8185346918971373,
-   "accuracy_std": 0.014523657978744059,
-   "fpr": 0.004,
-   "fpr_std": 0.00282842712474619,
-   "fdr": 0.34402852049910876,
-   "fdr_std": 0.04789671601620108,
-   "n_features": 1.6666666666666667
-  },
-  {
-   "protocol": "leakage_free",
-   "features": "ga",
-   "model": "svm",
-   "accuracy": 0.8020378457059679,
-   "accuracy_std": 0.029569430344866744,
-   "fpr": 0.0033333333333333335,
-   "fpr_std": 0.0024944382578492943,
-   "fdr": 0.28163992869875226,
-   "fdr_std": 0.1098826025484666,
-   "n_features": 1.6666666666666667
-  },
-  {
-   "protocol": "leakage_free",
-   "features": "ga+tier2",
-   "model": "nb",
-   "accuracy": 0.8185346918971373,
-   "accuracy_std": 0.014523657978744059,
-   "fpr": 0.004,
-   "fpr_std": 0.00282842712474619,
-   "fdr": 0.34402852049910876,
-   "fdr_std": 0.04789671601620108,
-   "n_features": 1.0
-  },
-  {
-   "protocol": "leakage_free",
-   "features": "ga+tier2",
-   "model": "svm",
-   "accuracy": 0.8020378457059679,
-   "accuracy_std": 0.029569430344866744,
-   "fpr": 0.0033333333333333335,
-   "fpr_std": 0.0024944382578492943,
-   "fdr": 0.28163992869875226,
-   "fdr_std": 0.1098826025484666,
-   "n_features": 1.0
+   "protocol": "paper",
+   "features": "paper final (9)",
+   "model": "rf",
+   "accuracy": 0.8424065987384765,
+   "accuracy_std": 0.008436924768620332,
+   "fpr": 0.036333333333333336,
+   "fpr_std": 0.009799092928543042,
+   "fdr": 0.5181818181818182,
+   "fdr_std": 0.02162747382580996,
+   "silhouette": 0.20191793252965443,
+   "silhouette_std": 0.027866480179781605,
+   "n_features": 9.0
   }
  ]
 }

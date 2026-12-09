@@ -2,8 +2,9 @@ import numpy as np
 import pytest
 
 from hddfs.data import make_synthetic_dataset
-from hddfs.evaluate import cross_validate, rates
-from hddfs.models import make_model
+from hddfs.evaluate import cross_validate, rates, silhouette_index
+from hddfs.fitness import zscore
+from hddfs.models import MODEL_NAMES, make_model
 from hddfs.significance import prune_by_significance, significance_scores
 from hddfs.timing import measure_inference
 
@@ -18,11 +19,11 @@ def test_rates_hand_made():
     assert r["accuracy"] == pytest.approx(7 / 9)
 
 
-@pytest.mark.parametrize("model", ["nb", "svm"])
+@pytest.mark.parametrize("model", MODEL_NAMES)
 def test_cross_validate_keys(model):
     ds = make_synthetic_dataset(seed=0)
     r = cross_validate(model, ds.X, ds.y, np.ones(ds.X.shape[1], dtype=bool))
-    for k in ("accuracy", "fpr", "fdr", "accuracy_std", "fpr_std", "fdr_std"):
+    for k in ("accuracy", "fpr", "fdr", "silhouette", "accuracy_std", "fpr_std", "fdr_std", "silhouette_std"):
         assert k in r and 0.0 <= r[k] <= 1.0
 
 
@@ -66,3 +67,16 @@ def test_measure_inference():
     m[:5] = True
     r = measure_inference("nb", ds.X, ds.y, m, repeats=3)
     assert r["n_features"] == 5 and r["us_per_sample"] > 0 and r["model_bytes"] > 0
+
+
+def test_silhouette_matches_sklearn_and_order():
+    from sklearn.metrics import silhouette_score
+
+    X = np.array([[0.0], [2.0], [10.0], [12.0]])
+    y = np.array([0, 0, 1, 1])
+    mask = np.array([True])
+    assert silhouette_index(X, y, mask) == pytest.approx(silhouette_score(zscore(X), y))
+    assert np.isnan(silhouette_index(X, y, np.array([False])))
+    close = np.array([[0.0], [1.0], [0.2], [1.2]])
+    far = np.array([[0.0], [1.0], [10.0], [11.0]])
+    assert silhouette_index(far, y, mask) > silhouette_index(close, y, mask)

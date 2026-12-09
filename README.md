@@ -10,8 +10,9 @@ actually matters.
 
 > **TL;DR.** The paper's fitness function, implemented exactly, collapses to a single feature (#187 Reported
 > Uncorrectable Errors) and cannot reproduce its 99% accuracy. Swapping in a classifier-based fitness makes every
-> optimizer find ~7-feature subsets that beat using all 24 attributes on drives they never saw.
-> **The choice of fitness matters far more than the choice of optimizer.**
+> optimizer find ~7-feature subsets that beat using all 24 attributes on drives they never saw **with Naive Bayes, the
+> model the fitness optimizes**. Random Forest is the strongest model overall with all 24 attributes; the selected
+> subsets do not improve it. **The choice of fitness matters far more than the choice of optimizer.**
 
 ## Pipeline
 
@@ -21,8 +22,8 @@ flowchart LR
     build --> data["Dataset<br/>2,061 drives × 24 SMART features"]
     data --> select["Tier 1 · optimizer<br/>GA / PSO / GWO / random<br/>searches a boolean mask"]
     select --> prune["Tier 2 · significance<br/>drop weak features"]
-    prune --> model["Naive Bayes / SVM"]
-    model --> eval["3-fold CV<br/>accuracy · FPR · FDR"]
+    prune --> model["Naive Bayes / SVM / Random Forest"]
+    model --> eval["3-fold CV<br/>accuracy · FPR · FDR · silhouette"]
 ```
 
 A **mask** is a boolean array of length 24: `True` = keep that attribute. Every optimizer only searches this mask
@@ -31,13 +32,19 @@ touching anything else.
 
 ## Results at a glance
 
-Naive Bayes on the extension's held-out test drives (687 drives no optimizer ever saw):
+Held-out test drives (687 drives no optimizer ever saw):
 
-| Features | Accuracy | FPR (false alarms) | FDR (failures caught) |
-|---|---|---|---|
-| all 24 attributes | 82.5% | 10.4% | 63.6% |
-| our ~7-feature masks (GA / PSO / GWO) | **87.4%** | **~5.0%** | **~67%** |
-| paper's reported 9-feature result (not reproduced) | 99.0% | 0.24% | 98.4% |
+| Model | Features | Accuracy | FPR (false alarms) | FDR (failures caught) |
+|---|---|---|---|---|
+| NB | all 24 attributes | 82.5% | 10.4% | 63.6% |
+| NB | our ~7-feature masks (GA / PSO / GWO) | **87.4%** | **~5.0%** | **~67%** |
+| NB | paper's reported 9-feature result (not reproduced) | 99.0% | 0.24% | 98.4% |
+| RF | all 24 attributes | **91.9%** | **1.4%** | **73.8%** |
+| RF | our ~7-feature masks (GA / PSO / GWO) | 87.9–89.7% | 2.5–5.2% | 69.0–70.1% |
+
+The classifier fitness improves Naive Bayes but not Random Forest; RF with all features is the strongest model in the
+project. Silhouette (also reported) is highest for the degenerate one-feature mask, so it measures class geometry, not
+failures caught.
 
 The replication itself, the one-feature collapse, the optimizer comparison, and every difference from the paper are
 in [`docs/05-findings.md`](docs/05-findings.md).
@@ -47,9 +54,9 @@ in [`docs/05-findings.md`](docs/05-findings.md).
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                                             # 26 tests, ~15 seconds
+pytest                                             # 32 tests, ~30 seconds
 
-python experiments/run_replication.py --synthetic  # fake data: GA + tier 2 + NB/SVM
+python experiments/run_replication.py --synthetic  # fake data: GA + tier 2 + NB/SVM/RF
 python experiments/run_extension.py --synthetic    # fake data: GA vs PSO vs GWO vs random
 ```
 
@@ -64,6 +71,12 @@ python scripts/build_dataset.py
 # 2. run the experiments
 python experiments/run_replication.py
 python experiments/run_extension.py                # 240 runs, ~1.5 min on 4 cores
+
+# optional: keep 1,000 failed drives instead of the paper-literal 561
+python scripts/build_dataset.py --missing median --max-power-on-hours 0 \
+    --n-failed 1000 --out data/processed/drives_1000.parquet
+python experiments/run_replication.py --data data/processed/drives_1000.parquet
+python experiments/run_extension.py --data data/processed/drives_1000.parquet
 ```
 
 The real-result JSON is committed under `results/`; the plots are committed under `docs/figures/`.
@@ -77,8 +90,8 @@ src/hddfs/         the library
   fitness.py         the two fitness functions (paper + classifier)
   optimizers/        ga.py, pso.py, gwo.py, random_search.py, base.py
   significance.py    tier 2: per-feature significance score and pruning
-  models.py          Naive Bayes and SVM pipelines
-  evaluate.py        stratified k-fold CV -> accuracy, FPR, FDR
+  models.py          Naive Bayes, SVM and Random Forest pipelines
+  evaluate.py        stratified k-fold CV -> accuracy, FPR, FDR, silhouette
   timing.py          inference time and model size
 experiments/       scripts that produce results/ (replication, extension, plots)
 scripts/           build_dataset.py: Backblaze CSVs -> one row per drive
@@ -101,8 +114,8 @@ Presentation deck (Indonesian): [`docs/slides/hdd-ga-slides.pptx`](docs/slides/h
 | [`docs/01-interface-spec.md`](docs/01-interface-spec.md) | Function signatures every module follows (for whoever edits the code) |
 | [`docs/02-paper-notes.md`](docs/02-paper-notes.md) | What the paper actually says, with section and equation numbers |
 | [`docs/03-how-it-works.md`](docs/03-how-it-works.md) | Every step of the pipeline in plain words: fitness, GA, PSO, GWO, significance, classifiers, evaluation |
-| [`docs/04-data.md`](docs/04-data.md) | Where the data comes from, how we built the 2,061-drive table, and why |
-| [`docs/05-findings.md`](docs/05-findings.md) | Results, where we differ from the paper and why, every assumption we made |
+| [`docs/04-data.md`](docs/04-data.md) | Where the data comes from, how we built the 2,061-drive table, and the 1,000-failure variant |
+| [`docs/05-findings.md`](docs/05-findings.md) | Results, where we differ from the paper and why, silhouette/RF analysis, every assumption we made |
 
 In a hurry? `00` → `05` is the story, `02` → `03` is the math, `04` is the data, `01` is the code contract.
 `docs/archive/` holds the original five-person work plan, kept for history only.
@@ -116,6 +129,7 @@ In a hurry? `00` → `05` is the story, `02` → `03` is the math, `04` is the d
 | 3. Replication on real data | done; results and the key finding in `docs/05-findings.md` |
 | 4. Extension (2 fitness functions × 4 optimizers × 30 seeds, plots, timing) | done; `docs/05-findings.md` sections 4–5 |
 | 5. Slides | done — [`docs/slides/hdd-ga-slides.pptx`](docs/slides/hdd-ga-slides.pptx) |
+| 6. Evaluation extension | silhouette index, Random Forest, and the 1,000-failure dataset; see `docs/05-findings.md` §6–8 |
 
 ## References
 

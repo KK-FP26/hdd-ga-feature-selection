@@ -77,16 +77,28 @@ def prune_by_significance(mask: np.ndarray, scores: np.ndarray, threshold: float
 ## models.py
 
 ```python
-def make_model(name: str):   # name in {"nb", "svm"}; returns an unfitted sklearn estimator (or Pipeline)
+MODEL_NAMES = ("nb", "svm", "rf")
+
+def make_model(name: str):   # name in MODEL_NAMES; returns an unfitted sklearn estimator (or Pipeline)
 ```
+
+- `nb`: quantile bins + `CategoricalNB` (the paper's MVMN approximation).
+- `svm`: `StandardScaler` + RBF `SVC` (the paper's comparison).
+- `rf`: `RandomForestClassifier(n_estimators=200, random_state=0, n_jobs=1)`; nonlinear, scale-free,
+  no feature-independence assumption. Fixed seed and one job keep results and timing reproducible.
 
 ## evaluate.py
 
 ```python
+def silhouette_index(X, y, mask, standardize: bool = True) -> float:
+    """Mean silhouette of the drives on the selected columns (Euclidean, z-scored by default).
+    Range [-1, 1], higher is better. NaN for an all-False mask or a single class."""
+
 def cross_validate(model_name: str, X, y, mask, n_splits: int = 3, seed: int = 0,
                    select_inside_folds=None, n_repeats: int = 1) -> dict:
-    """Stratified k-fold. Returns {"accuracy","fpr","fdr"} (means) and {"accuracy_std","fpr_std","fdr_std"}.
+    """Stratified k-fold. Returns {"accuracy","fpr","fdr","silhouette"} (means) and their "_std" values.
     FPR = FP / (FP + TN) over healthy drives. FDR = TP / (TP + FN) over failed drives.
+    Silhouette is computed on each test fold with that fold's mask (no training rows).
     `select_inside_folds`: optional callable (X_train, y_train) -> mask used instead of `mask`, so
     selection can be re-run on each training split to avoid leakage. `n_repeats`: repeated k-fold (paper: 10).
     Also returns "n_features" (mean selected features over folds)."""
@@ -102,11 +114,13 @@ def measure_inference(model_name: str, X, y, mask, repeats: int = 30) -> dict:
 
 ## experiments/
 
-- `run_replication.py`: GA -> significance prune -> NB/SVM CV; prints a table: all features vs GA vs GA+tier 2.
-- `run_extension.py`: every optimizer x 30 seeds; writes `results/extension.json`, convergence + comparison plots,
-  and timing.
+- `run_replication.py`: GA -> significance prune -> NB/SVM/RF CV; prints a table: all features vs GA vs GA+tier 2,
+  plus each mask's test-fold silhouette.
+- `run_extension.py`: every optimizer x 30 seeds; writes `results/extension.json` (or
+  `extension_<dataset>.json` when `--data` points to a non-default table), convergence + comparison plots, and timing.
 
-Both accept `--synthetic` to run on fake data.
+Both accept `--synthetic` for fake data and `--data PATH` to choose a processed table, e.g.
+`data/processed/drives_1000.parquet`.
 
 ## Hyperparameter defaults (from the case-study paper unless stated)
 
@@ -116,3 +130,22 @@ Both accept `--synthetic` to run on fake data.
 | Iterations / generations | 80 |
 | CV folds | 3, stratified |
 | Seeds for the extension | 30 (0..29) |
+| Random Forest | 200 trees, `random_state=0`, `n_jobs=1` |
+| Silhouette | z-scored selected columns, Euclidean distance |
+
+## Dataset variants (`scripts/build_dataset.py`)
+
+Defaults reproduce the paper-literal table: 561 failed + 1,500 healthy. The failure-preservation flags are
+independent and are all recorded in `drives.meta.json`:
+
+```bash
+# exactly 1,000 failed drives (median fill, no 10-year cap, seeded cap)
+python scripts/build_dataset.py --missing median --max-power-on-hours 0 \
+    --n-failed 1000 --out data/processed/drives_1000.parquet
+
+# all 1,146 eligible failed drives
+python scripts/build_dataset.py --preserve-failures --out data/processed/drives_preserved.parquet
+```
+
+`--missing drop|zero|median`, `--max-power-on-hours N` (0 disables), `--failed-row failure-day|last-usable`,
+`--n-failed N`, and the `--preserve-failures` preset are documented in `docs/04-data.md`.

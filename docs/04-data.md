@@ -56,6 +56,49 @@ Side effect of the "no blanks" rule: attributes #183-#242 are Seagate-specific, 
 (6 models; 1,683 of 2,061 are ST4000DM000). The paper's selected attributes include #189 High Fly Writes, which is also
 Seagate-only, so their data was very likely the same.
 
+## Keeping more failures: the 1,000-failure table
+
+The paper-literal cleaning rule leaves **561 of the 1,146 failed drives**. Its data card records 582 failed drives with a
+blank on the failure-day row and 1 above the 10-year power-on-hours cap; a drive can fail both checks, so those counts do
+not simply add up. That is faithful to the paper, but it throws away almost half of the failures.
+The builder therefore has explicit, independent options, all recorded in `drives.meta.json`:
+
+| Flag | Effect | Failed drives kept (Jan–Sep 2015) |
+|---|---|---|
+| defaults | blanks dropped, 10-year cap | **561** |
+| `--missing median` | fill blank kept attributes with the column median; keep the 10-year cap | 1,143 |
+| `--missing median --max-power-on-hours 0` | median fill, no hours cap | **1,146** |
+| `--preserve-failures` | median fill + no hours cap + latest usable row (preset) | **1,146** |
+| `--failed-row last-usable` (with blanks dropped) | latest complete row on/before failure | 561 (earlier rows are also blank) |
+| `--missing median --max-power-on-hours 0 --n-failed 1000` | the above, then a seeded cap at 1,000 | **1,000** |
+
+The 1,000-failure table used in the extended analysis is:
+
+```bash
+python scripts/build_dataset.py --missing median --max-power-on-hours 0 \
+    --n-failed 1000 --out data/processed/drives_1000.parquet
+```
+
+It keeps the **failure-day row** (the last snapshot before failure, the natural detection point) and fills blanks with
+the median of that column over all in-range rows. The cap is a seeded random sample of the 1,146 eligible drives, so the
+table is reproducible. To keep every eligible failure instead:
+
+```bash
+python scripts/build_dataset.py --preserve-failures --out data/processed/drives_preserved.parquet
+```
+
+### Trade-offs
+
+- **Imputation is an assumption.** A blank SMART field is filled with the column median, not with the drive's true
+  value. This is label-agnostic (the median never sees the failure label), but it can shrink the tails of error
+  counters. The default table stays paper-literal so the replication remains comparable.
+- **Class balance changes.** 1,000 failed + 1,500 healthy is 40% failed, versus 27% for the paper-literal table. FPR and
+  FDR are still the primary metrics because accuracy alone is sensitive to this ratio.
+- **One row per drive is unchanged.** The 1,000 table still has 1,000 failed + 1,500 healthy = 2,500 drives and the same
+  24 attributes; only the failed roster grows.
+- **Never mix tables in one comparison.** The data card records `missing_values`, `outliers`, `failed_retention`, and
+  `preserve_failures` so every result can be traced to its table.
+
 ## The 24 features
 
 | ID | Name | Notes on our data |
