@@ -116,6 +116,7 @@ Presentation deck (Indonesian): [`docs/slides/hdd-ga-slides.pptx`](docs/slides/h
 | [`docs/03-how-it-works.md`](docs/03-how-it-works.md) | Every step of the pipeline in plain words: fitness, GA, PSO, GWO, significance, classifiers, evaluation |
 | [`docs/04-data.md`](docs/04-data.md) | Where the data comes from, how we built the 2,061-drive table, and the 1,000-failure variant |
 | [`docs/05-findings.md`](docs/05-findings.md) | Results, where we differ from the paper and why, silhouette/RF analysis, every assumption we made |
+| [`docs/06-slide-content.md`](docs/06-slide-content.md) | Materi wajib slide: dataset, tujuan, penyebab non-replikasi, uji undersampling, keputusan desain |
 
 In a hurry? `00` → `05` is the story, `02` → `03` is the math, `04` is the data, `01` is the code contract.
 `docs/archive/` holds the original five-person work plan, kept for history only.

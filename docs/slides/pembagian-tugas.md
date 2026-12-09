@@ -19,7 +19,7 @@ Sumber data: [`configs/slides.yaml`](../../configs/slides.yaml).
 Dokumen bersama: `docs/03-how-it-works.md` (editor Nafi, isi per bagian mengikuti pemilik modul) dan
 `docs/05-findings.md` (bagian replikasi Nazwar, bagian ekstensi Rayyan).
 
-## Pembicara per slide (17 slide)
+## Pembicara per slide (19 slide)
 
 Bagian 1 adalah replikasi paper dan inti penilaian; Bagian 2 adalah ekstensi dan ditandai teal.
 
@@ -33,27 +33,29 @@ Bagian 1 adalah replikasi paper dan inti penilaian; Bagian 2 adalah ekstensi dan
 | 6 | Metodologi: fitness + GA | Replikasi | Nabil | Nazwar |
 | 7 | Metodologi: tier 2 + classifier | Replikasi | Nazwar | Nabil |
 | 8 | Alur pengerjaan | Replikasi | Bima | Nafi |
-| 9 | Evaluasi replikasi | Replikasi | Nazwar | Nabil |
-| 10 | Analisis: kenapa fitness ambruk | Replikasi | Nabil | Nazwar |
-| 11 | Divider Bagian 2 | Ekstensi | Rayyan | Nafi |
-| 12 | Ekstensi: optimizer + fitness | Ekstensi | Rayyan | Nafi |
-| 13 | Evaluasi tiap algoritma | Ekstensi | Rayyan | Nazwar |
-| 14 | Tes skenario | Ekstensi | Rayyan | Nafi |
-| 15 | Temuan dan keterbatasan | Penutup | Nazwar | Rayyan |
-| 16 | Pembagian tugas | Penutup | Nafi | Bima |
-| 17 | Penutup | Penutup | Nafi | Nabil |
+| 9 | Keputusan desain | Replikasi | Bima | Nazwar |
+| 10 | Evaluasi replikasi | Replikasi | Nazwar | Nabil |
+| 11 | Analisis: kenapa fitness ambruk | Replikasi | Nabil | Nazwar |
+| 12 | Uji asumsi undersampling | Replikasi | Nazwar | Bima |
+| 13 | Divider Bagian 2 | Ekstensi | Rayyan | Nafi |
+| 14 | Ekstensi: optimizer + fitness | Ekstensi | Rayyan | Nafi |
+| 15 | Evaluasi tiap algoritma | Ekstensi | Rayyan | Nazwar |
+| 16 | Tes skenario | Ekstensi | Rayyan | Nafi |
+| 17 | Temuan dan keterbatasan | Penutup | Nazwar | Rayyan |
+| 18 | Pembagian tugas | Penutup | Nafi | Bima |
+| 19 | Penutup | Penutup | Nafi | Nabil |
 
 ## Beban slide
 
 | Anggota | Slide | Jumlah |
 |---|---|---|
-| Nafi | 1, 2, 16, 17 | 4 (dua di antaranya pembuka/penutup singkat) |
-| Rayyan | 11, 12, 13, 14 | 4 (termasuk divider) |
-| Bima | 3, 5, 8 | 3 |
-| Nabil | 4, 6, 10 | 3 |
-| Nazwar | 7, 9, 15 | 3 |
+| Nafi | 1, 2, 18, 19 | 4 (dua di antaranya pembuka/penutup singkat) |
+| Rayyan | 13, 14, 15, 16 | 4 (termasuk divider) |
+| Bima | 3, 5, 8, 9 | 4 |
+| Nabil | 4, 6, 11 | 3 |
+| Nazwar | 7, 10, 12, 17 | 4 |
 
-Total 17 slide; tidak ada yang memegang lebih dari empat, dan setiap orang punya minimal satu slide hasil/metode,
+Total 19 slide; tidak ada yang memegang lebih dari empat, dan setiap orang punya minimal satu slide hasil/metode,
 bukan hanya slide pembuka.
 
 ## Demo

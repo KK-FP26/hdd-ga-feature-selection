@@ -1,4 +1,4 @@
-"""Build the final-project deck (17 slides, Indonesian) for the HDD GA feature-selection project.
+"""Build the final-project deck (19 slides, Indonesian) for the HDD GA feature-selection project.
 
 Narrative: the paper replication is Part 1; the optimizer comparison is Part 2 and is tagged on every slide.
 Numbers come from results/extension.json and results/replication_ga_real.json; title and team from
@@ -30,6 +30,7 @@ ASSET = ROOT / "docs/slides/assets"
 
 R = json.loads((ROOT / "results/extension.json").read_text(encoding="utf-8"))
 REP = json.loads((ROOT / "results/replication_ga_real.json").read_text(encoding="utf-8"))
+US = json.loads((ROOT / "results/undersampling_check.json").read_text(encoding="utf-8"))
 CFG = yaml.safe_load((ROOT / "configs/slides.yaml").read_text(encoding="utf-8"))
 
 C = R["summary"]["classifier"]
@@ -47,7 +48,10 @@ ALL24 = row("all (24)", "nb")
 GA1 = row("ga (1)", "nb")
 PGA12 = row("paper GA (12)", "nb")
 PFINAL9 = row("paper final (9)", "nb")
-LEAK = row("ga+tier2", "nb", "leakage_free")
+try:
+    LEAK = row("ga+tier2", "nb", "leakage_free")
+except StopIteration:  # phase-6 result JSON omits the slow leakage-free table
+    LEAK = None
 
 # palette: warm paper + terracotta, teal only for the extension part
 BG = RGBColor(0xFB, 0xFA, 0xF7)
@@ -383,16 +387,17 @@ def slide_agenda(prs, n):
         ("04", "Metodologi: fitness + GA"),
         ("05", "Metodologi: tier 2 + classifier"),
         ("06", "Alur pengerjaan"),
-        ("07", "Evaluasi replikasi"),
-        ("08", "Analisis hasil"),
+        ("07", "Keputusan desain"),
+        ("08", "Evaluasi replikasi"),
+        ("09", "Analisis hasil"),
+        ("10", "Uji asumsi undersampling"),
     ]
     part2 = [
-        ("09", "Optimizer GWO/PSO + fitness classifier"),
-        ("10", "Evaluasi tiap algoritma"),
-        ("11", "Tes skenario"),
-        ("12", "Temuan"),
-        ("13", "Keterbatasan"),
-        ("14", "Pembagian tugas"),
+        ("11", "Optimizer GWO/PSO + fitness classifier"),
+        ("12", "Evaluasi tiap algoritma"),
+        ("13", "Tes skenario"),
+        ("14", "Temuan & keterbatasan"),
+        ("15", "Pembagian tugas"),
     ]
     section_label(slide, "Bagian 1 — replikasi paper", M, 1.62)
     tf = _box(slide, M, 1.96, 5.6, 3.9)
@@ -510,11 +515,12 @@ def slide_dataset(prs, n):
     ]
     add_table(slide, rows, M, 4.58, 6.0, [2.2, 3.8], row_h=0.29, size=9, mono_cols={1})
     bullets(slide, [
+        "Satu baris = satu drive; label 1 = gagal, 0 = sehat.",
         "Buang drive-day dengan nilai kosong; buang power-on hours > 87.600 jam.",
         "Drive gagal memakai baris hari kegagalan; drive sehat memakai satu hari acak.",
         "Hanya 24 atribut yang dilaporkan ≥50% drive gagal; semua drive tersisa Seagate.",
         "#3 dan #10 konstan 0; #190 = #194 dan #197 = #198.",
-    ], 6.85, 4.58, 5.9, 1.75, size=10)
+    ], 6.85, 4.55, 5.9, 1.8, size=9.2)
     callout(slide, "Konsekuensi: 24 atribut, bukan 42. Hasil tidak akan identik dengan paper; ini batas data, bukan bug.",
             M, 6.4, W, 0.48, ACCENT, 10)
     add_footer(slide, n)
@@ -560,7 +566,7 @@ def slide_tier2(prs, n):
             "Skor = proporsi drive gagal yang lebih dekat ke rata-rata kelas gagal.",
             "Threshold 0,5: fitur yang tidak lebih baik dari koin dibuang.",
             "Tidak pernah mengosongkan mask; minimal satu fitur disimpan.",
-            "Contoh: #187 hanya 0,15 di data kami — dibahas di slide 9.",
+            "Contoh: #187 hanya 0,15 di data kami — dibahas di slide 11.",
         ], ACCENT),
         ("CLASSIFIER", [
             "Naive Bayes: 10 bin kuantil + CategoricalNB.",
@@ -614,6 +620,32 @@ def slide_pipeline(prs, n):
     notes(slide, "Bima", "Telusuri pipeline. Bedakan paper-style dan leakage-free.")
 
 
+def slide_decisions(prs, n):
+    slide = new_slide(prs)
+    add_header(slide, "Replikasi · keputusan desain", "Setiap detail yang paper tidak sebutkan, kami putuskan dan catat",
+               section="BAGIAN 01")
+    rows = [
+        ["Keputusan", "Pilihan kami", "Alasan"],
+        ["Atribut", "24 dari 45; dilaporkan ≥50% drive gagal", "42 atribut paper tidak tersedia di data"],
+        ["Baris per drive", "gagal: hari kegagalan; sehat: hari acak", "snapshot terakhir, titik deteksi natural"],
+        ["Nilai kosong", "drop (default); median untuk varian", "paper literal; imputasi dipisah dan dicatat"],
+        ["Drive sehat", "1.500, seed 0", "protokol under-sampling paper"],
+        ["Scaling fitness", "z-score", "skala atribut beda orde; hasil kolaps sama"],
+        ["Threshold tier 2", "0,5", "paper tidak menyebut; fallback simpan 1 fitur"],
+        ["Naive Bayes", "10 bin kuantil + CategoricalNB", "padanan terdekat MATLAB mvmn"],
+        ["Fitness classifier", "0,99 balanced error + 0,01 ukuran", "kelas tidak seimbang; bobot Emary et al."],
+        ["Split ekstensi", "2/3 selection, 1/3 test, seed 0", "test drive tidak pernah dilihat optimizer"],
+        ["Evaluasi", "3-fold ×10; FPR + FDR", "accuracy sensitif terhadap rasio kelas"],
+        ["Dataset 1.000", "tabel terpisah, seeded cap", "uji ketahanan; tidak dicampur dengan tabel paper"],
+    ]
+    add_table(slide, rows, M, 1.6, W, [2.55, 3.75, 5.93], row_h=0.36, size=8.4)
+    callout(slide, "Keputusan yang tidak dilaporkan paper (hari snapshot, threshold, binning, split) adalah asumsi kami — "
+                   "ditulis di docs/04-data.md dan docs/05-findings.md, bukan disembunyikan.",
+            M, 6.08, W, 0.62, ACCENT, 9.8)
+    add_footer(slide, n)
+    notes(slide, "Bima", "Tabel ini untuk sesi tanya jawab: setiap angka bisa dilacak ke satu keputusan dan satu file.")
+
+
 def slide_replication(prs, n):
     slide = new_slide(prs)
     add_header(slide, "Replikasi · hasil", "Paper klaim 99%; formula aslinya memilih satu fitur",
@@ -632,9 +664,10 @@ def slide_replication(prs, n):
     fill_row(table, 2, PALE_ACCENT)
     for i in (5, 6, 7):
         fill_row(table, i, PALE_TEAL)
+    leak_text = (f" Versi leakage-free memberi cerita yang sama ({pct(LEAK['accuracy'])} akurasi, "
+                 f"{pct(LEAK['fdr'])} FDR)." if LEAK else "")
     callout(slide, "FDR 35,8% vs klaim 98,4%. Bukan soal tuning: dengan mask satu fitur, classifier hanya menangkap "
-                   "sepertiga drive yang benar-benar gagal. Versi leakage-free memberi cerita yang sama "
-                   f"({pct(LEAK['accuracy'])} akurasi, {pct(LEAK['fdr'])} FDR).",
+                   "sepertiga drive yang benar-benar gagal." + leak_text,
             M, 5.2, W, 0.9, ACCENT, 10.5)
     add_footer(slide, n)
     notes(slide, "Nazwar", "Baris merah muda = hasil kita; baris biru muda = klaim paper. Selisih FDR adalah intinya.")
@@ -662,6 +695,54 @@ def slide_why(prs, n):
                    "classifier yang lebih baik.", M, 6.05, W, 0.6, TEAL, 11)
     add_footer(slide, n)
     notes(slide, "Nabil", "Slide paling penting di Bagian 1. Jelaskan mekanisme rasio, bukan cuma angkanya.")
+
+
+def slide_undersampling(prs, n):
+    slide = new_slide(prs)
+    add_header(slide, "Replikasi · uji asumsi", "Ukuran dataset bukan penyebab: under-sampling kita sama dengan paper",
+               section="BAGIAN 01")
+    us = {v["n_healthy"]: v for v in US["variants"]}
+    base = us[1500]
+    rows = [
+        ["", "Paper", "Kita"],
+        ["Drive gagal", "565", idn(base["n_failed"])],
+        ["Drive sehat", "1.500", idn(base["n_healthy_actual"])],
+        ["Total", "2.065", idn(base["n"])],
+        ["Proporsi gagal", "27,4%", pct(base["failed_share"])],
+        ["Atribut", "42", str(base["masks"]["all24"]["n_features"])],
+    ]
+    add_table(slide, rows, M, 1.62, 4.95, [1.85, 1.45, 1.65], row_h=0.33, size=9.5, mono_cols={1, 2})
+    callout(slide, "Under-sampling 1.500 drive sehat adalah protokol paper. Tidak ada sampling tambahan dari pihak kita.",
+            M, 3.68, 4.95, 0.8, ACCENT, 9.8)
+
+    rows = [["Sehat", "Total", "Gagal", "NB 24: acc / FDR", "NB paper-9: acc / FDR"]]
+    for key in (1500, 5000, 20000):
+        v = us[key]
+        a, p9 = v["masks"]["all24"], v["masks"]["paper9"]
+        rows.append([
+            idn(v["n_healthy"]), idn(v["n"]), pct(v["failed_share"], 1),
+            f"{pct(a['accuracy'])} / {pct(a['fdr'])}",
+            f"{pct(p9['accuracy'])} / {pct(p9['fdr'])}",
+        ])
+    add_table(slide, rows, 5.7, 1.62, 7.08, [1.0, 1.25, 0.95, 1.94, 1.94],
+              row_h=0.42, size=8.6, mono_cols={0, 1, 2, 3, 4})
+    v20 = us[20000]["masks"]["paper9"]
+    callout(slide, f"20.000 drive sehat: akurasi {pct(v20['accuracy'])} tetapi FDR {pct(v20['fdr'])}. "
+                   "Accuracy naik karena kelas sehat mayoritas, bukan karena deteksi membaik.",
+            5.7, 3.42, 7.08, 0.88, ACCENT, 9.8)
+
+    f187 = " / ".join(idn(us[k]["masks"]["paper_feature_187"]["fitness"], 3) for k in (1500, 5000, 20000))
+    fall = " / ".join(idn(us[k]["masks"]["all24"]["fitness"], 3) for k in (1500, 5000, 20000))
+    bullets(slide, [
+        "Kalau undersampling penyebabnya, memperbesar pool sehat seharusnya menaikkan FDR. Yang terjadi sebaliknya.",
+        f"Fitness paper tetap memilih #187 di ketiga ukuran data: {f187} vs {fall} untuk 24 fitur.",
+        "Uji arah sebaliknya (tabel 1.000 kegagalan) juga tidak mencapai 99%; FDR tertinggi ~66%.",
+    ], M, 4.62, W, 1.3, size=10.2)
+    callout(slide, "Kesimpulan: ukuran dan rasio data bukan penyebab. Kriteria seleksi (fitness + tier 2) yang bermasalah.",
+            M, 6.05, W, 0.62, ACCENT, 10.5)
+    add_footer(slide, n)
+    notes(slide, "Nazwar", "Jawaban langsung untuk pertanyaan undersampling: ukuran baris sama dengan paper, "
+                           "dan memperbesar pool sehat justru menurunkan FDR. Rujuk results/undersampling_check.json.")
 
 
 def slide_divider(prs, n):
@@ -825,8 +906,9 @@ def slide_findings(prs, n):
         "Satu split test (seed 0); 30 seed hanya untuk optimizer.",
         "Threshold tier 2 = 0,5 adalah asumsi.",
     ], 8.1, 1.94, 4.7, 3.9, size=10)
-    callout(slide, "Klaim kami bukan 'mengalahkan paper', tetapi: metode paper tidak reprodusibel apa adanya pada "
-                   "data ini, dan penyebabnya bisa diisolasi ke fitness function.", M, 6.05, W, 0.62, ACCENT, 10.5)
+    callout(slide, "Uji tambahan: 5.000–20.000 drive sehat menaikkan akurasi semu tetapi FDR jatuh ke 1–20%; "
+                   "undersampling bukan penyebab. Metode paper tidak reprodusibel apa adanya, dan penyebabnya "
+                   "bisa diisolasi ke fitness function.", M, 5.98, W, 0.78, ACCENT, 10)
     add_footer(slide, n)
     notes(slide, "Nazwar", "Pisahkan hasil replikasi dan hasil ekstensi. Bagian ekstensi dibantu Rayyan. Jujur soal keterbatasan.")
 
@@ -883,15 +965,17 @@ def main():
     slide_fitness_ga(prs, 6)
     slide_tier2(prs, 7)
     slide_pipeline(prs, 8)
-    slide_replication(prs, 9)
-    slide_why(prs, 10)
-    slide_divider(prs, 11)
-    slide_extension_method(prs, 12)
-    slide_extension_results(prs, 13)
-    slide_scenario(prs, 14)
-    slide_findings(prs, 15)
-    slide_team(prs, 16)
-    slide_close(prs, 17)
+    slide_decisions(prs, 9)
+    slide_replication(prs, 10)
+    slide_why(prs, 11)
+    slide_undersampling(prs, 12)
+    slide_divider(prs, 13)
+    slide_extension_method(prs, 14)
+    slide_extension_results(prs, 15)
+    slide_scenario(prs, 16)
+    slide_findings(prs, 17)
+    slide_team(prs, 18)
+    slide_close(prs, 19)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(OUT))
     print(f"slides: {len(prs.slides._sldIdLst)}")

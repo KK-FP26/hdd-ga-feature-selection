@@ -243,6 +243,25 @@ feature (#5) and are the weakest option for every model.
 
 ![comparison on the 1,000-failure table](figures/comparison_drives_1000.png)
 
+### 8.1 Does healthy-pool undersampling explain the gap?
+
+No. The paper itself random-under-samples the healthy class to 1,500 drives, and our paper-literal table uses the
+same 1,500 (561 vs 565 failed, 27.2% vs 27.4% failed). To test the alternative explanation directly, we rebuilt the
+table with 5,000 and 20,000 healthy drives, keeping the same 561 failures and the same 24 features, then scored the
+same masks with NB 3-fold x 10 (`experiments/run_undersampling_check.py`, `results/undersampling_check.json`).
+
+| Healthy pool | Total | Failed share | NB 24 features acc / FDR | NB paper's 9 acc / FDR |
+|---:|---:|---:|---:|---:|
+| 1,500 (paper) | 2,061 | 27.2% | 82.7% / 64.3% | 82.4% / 53.2% |
+| 5,000 | 5,561 | 10.1% | 82.3% / 26.8% | 86.7% / 19.8% |
+| 20,000 | 20,561 | 2.7% | 91.7% / 20.5% | 97.1% / 1.3% |
+
+Adding healthy drives raises raw accuracy toward the majority-class baseline but **destroys FDR**: at 20,000 healthy
+drives the one-feature #187 mask reaches 97.3% accuracy with 0% FDR, exactly the all-healthy baseline
+(20,000/20,561). The paper claims 99% accuracy *with 98.4% FDR*, so a larger healthy pool cannot be the missing
+ingredient. The paper fitness also still prefers one feature at every pool size (#187 scores 0.811 / 0.815 / 0.822,
+versus 2.749 / 2.710 / 2.356 for all 24). Undersampling is not the cause; the selection criterion is.
+
 ## 9. Where we differ from the paper, and why
 
 | Topic | Paper | Ours | Reason |
