@@ -46,6 +46,8 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--value", choices=["raw", "normalized", "both"], default="raw")
     ap.add_argument("--min-coverage", type=float, default=0.5)
+    ap.add_argument("--top-k-attributes", type=int, default=None,
+                    help="if set, keep the top K SMART IDs by failure coverage instead of --min-coverage")
     ap.add_argument("--start", default="2015-01-01")
     ap.add_argument("--end", default="2015-09-30")
     ap.add_argument("--missing", choices=MISSING_CHOICES, default="drop",
@@ -76,10 +78,16 @@ def main() -> None:
     raw_cols = [c for (c,) in con.execute("SELECT column_name FROM (DESCRIBE t) WHERE column_name LIKE 'smart_%_raw'").fetchall()]
     cov_sql = ", ".join(f'avg(({c} IS NOT NULL)::INT) AS "{c}"' for c in raw_cols)
     cov = con.execute(f"SELECT {cov_sql} FROM t WHERE failure = 1").fetchdf().iloc[0]
-    ids = [c[len("smart_") : -len("_raw")] for c in raw_cols if cov[c] >= args.min_coverage]
+    if args.top_k_attributes is not None:
+        ranked = sorted(raw_cols, key=lambda c: (-float(cov[c]), raw_cols.index(c)))
+        ids = [c[len("smart_") : -len("_raw")] for c in ranked[: args.top_k_attributes]]
+        sel_msg = f"top {len(ids)} of {len(raw_cols)} SMART attributes by failure coverage"
+    else:
+        ids = [c[len("smart_") : -len("_raw")] for c in raw_cols if cov[c] >= args.min_coverage]
+        sel_msg = f"{len(ids)} of {len(raw_cols)} SMART attributes reported by >= {args.min_coverage:.0%} of failures"
     suffixes = {"raw": ["raw"], "normalized": ["normalized"], "both": ["raw", "normalized"]}[args.value]
     features = [f"smart_{i}_{s}" for i in ids for s in suffixes]
-    print(f"{len(ids)} of {len(raw_cols)} SMART attributes reported by >= {args.min_coverage:.0%} of failures -> {len(features)} features")
+    print(f"{sel_msg} -> {len(features)} features")
 
     complete = " AND ".join(f"{f} IS NOT NULL" for f in features)
     hours = f"smart_9_raw <= {args.max_power_on_hours}" if args.max_power_on_hours > 0 else "TRUE"
@@ -141,14 +149,14 @@ def main() -> None:
     healthy = rows.iloc[starts + rng.integers(0, sizes)].reset_index(drop=True)
 
     df = pd.concat([failed, healthy], ignore_index=True)
-    df[features] = df[features].astype("float64")
+    df[features] = df[features].apply(pd.to_numeric, errors="coerce").astype("float64")
     median_note = None
     if args.missing == "zero":
         df[features] = df[features].fillna(0.0)
     elif args.missing == "median":
         median_sql = ", ".join(f'median({f}) AS "{f}"' for f in features)
-        medians = con.execute(f"SELECT {median_sql} FROM t WHERE ({hours})").fetchdf().iloc[0]
-        df[features] = df[features].fillna(medians).fillna(0.0)
+        medians = pd.to_numeric(con.execute(f"SELECT {median_sql} FROM t WHERE ({hours})").fetchdf().iloc[0], errors="coerce")
+        df[features] = df[features].fillna(medians).fillna(0.0).astype("float64")
         median_note = "column median over all rows in range (hours-capped); remaining all-null columns filled with 0"
     if df[features].isna().any().any():
         raise ValueError("imputation left NaNs; check --missing and the selected features")
@@ -171,6 +179,7 @@ def main() -> None:
         "n_healthy_candidates": len(healthy_ids),
         "value_type": args.value,
         "min_coverage": args.min_coverage,
+        "top_k_attributes": args.top_k_attributes,
         "attribute_coverage_in_failures": {f"smart_{c[6:-4]}": round(float(cov[c]), 3) for c in raw_cols},
         "features": features,
         "row_rule": (
