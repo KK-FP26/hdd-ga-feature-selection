@@ -60,6 +60,12 @@ python experiments/run_replication.py --synthetic  # fake data: GA + tier 2 + NB
 python experiments/run_extension.py --synthetic    # fake data: GA vs PSO vs GWO vs random
 ```
 
+## Submission configuration
+
+The replication configuration is GA on raw SMART features with `make_fitness(..., standardize=True)`, followed by
+significance pruning at 0.5 and 3-fold cross-validation repeated 10 times. The extension uses the same GA budget
+with `make_wrapper_fitness(..., alpha=0.99, n_splits=3, seed=0)` for comparison across GA, PSO, GWO, and random search.
+
 ## Real Backblaze data
 
 Needs ~850 MB of download and ~4 GB of disk:

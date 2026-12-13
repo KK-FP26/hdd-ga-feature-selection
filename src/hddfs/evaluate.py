@@ -57,6 +57,20 @@ def cross_validate(
     otherwise `mask` is used for every fold (paper-style). Also returns "n_features" (mean over folds).
     `n_repeats` > 1 repeats the stratified k-fold with different shuffles (the paper: 3 folds x 10 iterations).
     """
+    X = np.asarray(X, dtype=np.float64)
+    y = np.asarray(y)
+    if X.ndim != 2:
+        raise ValueError("X must be a two-dimensional array")
+    if y.ndim != 1 or y.shape[0] != X.shape[0]:
+        raise ValueError("y must be a one-dimensional array with one value per row of X")
+    if mask is not None:
+        mask = np.asarray(mask, dtype=bool)
+        if mask.ndim != 1 or mask.shape[0] != X.shape[1]:
+            raise ValueError("mask must be a one-dimensional array with one value per feature")
+    if n_splits < 2:
+        raise ValueError("n_splits must be at least 2")
+    if n_repeats < 1:
+        raise ValueError("n_repeats must be at least 1")
     skf = RepeatedStratifiedKFold(n_splits=n_splits, n_repeats=n_repeats, random_state=seed)
     per_fold: dict[str, list[float]] = {"accuracy": [], "fpr": [], "fdr": [], "silhouette": [], "n_features": []}
     for tr, te in skf.split(X, y):

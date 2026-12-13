@@ -32,7 +32,7 @@ import duckdb
 import numpy as np
 import pandas as pd
 
-MAX_POWER_ON_HOURS = 87_600  # 10 years
+MAX_POWER_ON_HOURS = 87_600
 MISSING_CHOICES = ("drop", "zero", "median")
 FAILED_ROW_CHOICES = ("failure-day", "last-usable")
 
@@ -53,7 +53,7 @@ def main() -> None:
     ap.add_argument("--missing", choices=MISSING_CHOICES, default="drop",
                     help="blank values in kept attributes: drop the row (paper), fill 0, or fill the column median")
     ap.add_argument("--max-power-on-hours", type=int, default=MAX_POWER_ON_HOURS,
-                    help="drop rows above this many power-on hours; 0 disables the cap")
+                    help="drop rows above this limit; default 87600 hours (10 years), 10000 hour alternate, 0 disables")
     ap.add_argument("--failed-row", choices=FAILED_ROW_CHOICES, default="failure-day",
                     help="failed drive's row: its failure-day row, or the latest usable row on/before it")
     ap.add_argument("--preserve-failures", action="store_true",
@@ -90,6 +90,7 @@ def main() -> None:
     print(f"{sel_msg} -> {len(features)} features")
 
     complete = " AND ".join(f"{f} IS NOT NULL" for f in features)
+    # The paper-literal limit is 87,600 power-on hours. An explicit 10,000-hour limit is selected with --max-power-on-hours 10000.
     hours = f"smart_9_raw <= {args.max_power_on_hours}" if args.max_power_on_hours > 0 else "TRUE"
     # A row is usable for the selected policy. With imputation, only the hours rule applies; blanks are filled later.
     usable = f"({complete}) AND ({hours})" if args.missing == "drop" else f"({hours})"

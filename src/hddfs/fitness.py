@@ -49,14 +49,24 @@ def make_fitness(X: np.ndarray, y: np.ndarray, standardize: bool = True) -> Fitn
     Rules (docs/01-interface-spec.md): all-False mask -> inf; deterministic; X, y and mask are never modified.
     If the selected columns cannot separate the centroids at all (separability 0) the value is inf.
     """
+    y = np.asarray(y)
+    X = np.asarray(X, dtype=np.float64)
+    if X.ndim != 2:
+        raise ValueError("X must be a two-dimensional array")
+    if y.ndim != 1 or y.shape[0] != X.shape[0]:
+        raise ValueError("y must be a one-dimensional array with one value per row of X")
     if len(np.unique(y)) != 2:
         raise ValueError("fitness needs exactly two classes")
-    X = np.asarray(X, dtype=np.float64)
+    if X.shape[1] == 0:
+        raise ValueError("X must contain at least one feature")
     Z = zscore(X) if standardize else X.copy()  # precomputed once, outside the closure
-    y = np.asarray(y).copy()
+    y = y.copy()
+    n_features = X.shape[1]
 
     def fitness(mask: np.ndarray) -> float:
         mask = np.asarray(mask, dtype=bool)
+        if mask.ndim != 1 or mask.shape[0] != n_features:
+            raise ValueError("mask must be a one-dimensional array with one value per feature")
         if not mask.any():
             return float("inf")
         compact, sep = compactness_separability(Z[:, mask], y)
@@ -86,6 +96,18 @@ def make_wrapper_fitness(X: np.ndarray, y: np.ndarray, alpha: float = 0.99, n_sp
 
     X = np.asarray(X, dtype=np.float64)
     y = np.asarray(y).astype(int)
+    if X.ndim != 2:
+        raise ValueError("X must be a two-dimensional array")
+    if y.ndim != 1 or y.shape[0] != X.shape[0]:
+        raise ValueError("y must be a one-dimensional array with one value per row of X")
+    if len(np.unique(y)) != 2:
+        raise ValueError("fitness needs exactly two classes")
+    if X.shape[1] == 0:
+        raise ValueError("X must contain at least one feature")
+    if not 0.0 <= alpha <= 1.0:
+        raise ValueError("alpha must be between 0 and 1")
+    if n_splits < 2:
+        raise ValueError("n_splits must be at least 2")
     d = X.shape[1]
     folds = []
     for tr, va in StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed).split(X, y):
@@ -104,6 +126,8 @@ def make_wrapper_fitness(X: np.ndarray, y: np.ndarray, alpha: float = 0.99, n_sp
 
     def fitness(mask: np.ndarray) -> float:
         mask = np.asarray(mask, dtype=bool)
+        if mask.ndim != 1 or mask.shape[0] != d:
+            raise ValueError("mask must be a one-dimensional array with one value per feature")
         if not mask.any():
             return float("inf")
         m = mask.astype(np.float64)
