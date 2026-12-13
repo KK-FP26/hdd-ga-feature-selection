@@ -29,6 +29,7 @@ python scripts/build_dataset.py --missing median --max-power-on-hours 0 --n-fail
     --out data/processed/drives_1000.parquet        # 1,000-failure variant
 python experiments/run_replication.py [--synthetic] [--raw-fitness] [--optimizer ga|pso|gwo|random] [--data PATH]
 python experiments/run_extension.py [--synthetic] [--data PATH]
+python experiments/run_rf_wrapper.py [--synthetic] [--data PATH]  # RF OOB fitness + pairwise_scattered_p3 GA
 ```
 
 ## Workflow

@@ -31,13 +31,15 @@ def make_synthetic_dataset(n_samples: int = 600, n_features: int = 42, n_informa
 FitnessFn = Callable[[np.ndarray], float]    # mask -> scalar, LOWER IS BETTER
 
 def make_fitness(X: np.ndarray, y: np.ndarray, standardize: bool = True) -> FitnessFn: ...           # paper
-def make_wrapper_fitness(X, y, alpha: float = 0.99, n_splits: int = 3, seed: int = 0) -> FitnessFn: ...  # extension
+def make_wrapper_fitness(X, y, alpha: float = 0.99, n_splits: int = 3, seed: int = 0) -> FitnessFn: ...  # extension (NB)
+def make_rf_wrapper_fitness(X, y, alpha: float = 0.99, n_estimators: int = 30,
+                            max_depth: int | None = 8, seed: int = 0) -> FitnessFn: ...                  # extension (RF OOB)
 ```
 
-Rules for the returned function: an all-`False` mask returns `float("inf")`. It is deterministic (no randomness).
-It must not mutate `X`, `y`, or the mask. The value is the paper's ratio: average class compactness divided by average
-class separability, computed on the selected columns only. `standardize=True` z-scores features first (our default);
-`False` is the paper-literal version.
+Rules for all returned fitness functions: an all-`False` mask returns `float("inf")`; evaluations are deterministic
+and do not mutate `X`, `y`, or the mask. `make_fitness` returns the paper's compactness/separability ratio and can
+z-score features first. `make_wrapper_fitness` returns balanced cross-validated NB error plus a feature-count penalty.
+`make_rf_wrapper_fitness` returns balanced RF out-of-bag error plus a feature-count penalty.
 
 ## optimizers/
 

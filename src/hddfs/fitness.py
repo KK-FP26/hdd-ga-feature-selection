@@ -116,3 +116,59 @@ def make_wrapper_fitness(X: np.ndarray, y: np.ndarray, alpha: float = 0.99, n_sp
         return alpha * float(np.mean(errs)) + (1.0 - alpha) * mask.sum() / d
 
     return fitness
+
+
+def make_rf_wrapper_fitness(
+    X: np.ndarray,
+    y: np.ndarray,
+    alpha: float = 0.99,
+    n_estimators: int = 30,
+    max_depth: int | None = 8,
+    seed: int = 0,
+) -> FitnessFn:
+    """Random-Forest-based wrapper fitness using Out-of-Bag (OOB) balanced error. LOWER IS BETTER.
+
+        fitness(mask) = alpha * balanced_error_oob + (1 - alpha) * (features kept / all features)
+
+    Uses out-of-bag predictions (each tree predicts only drives omitted from its bootstrap sample) and
+    caches evaluated masks by bitstring.
+    """
+    from sklearn.ensemble import RandomForestClassifier
+
+    X = np.asarray(X, dtype=np.float64)
+    y = np.asarray(y).astype(int)
+    if len(np.unique(y)) != 2 or not np.array_equal(np.unique(y), np.array([0, 1])):
+        raise ValueError("RF wrapper fitness needs labels 0 (healthy) and 1 (failed)")
+    d = X.shape[1]
+    is_failed = y == 1
+    cache: dict[bytes, float] = {}
+
+    def fitness(mask: np.ndarray) -> float:
+        mask = np.asarray(mask, dtype=bool)
+        if not mask.any():
+            return float("inf")
+        key = mask.tobytes()
+        if key in cache:
+            return cache[key]
+        rf = RandomForestClassifier(
+            n_estimators=n_estimators,
+            max_depth=max_depth,
+            oob_score=True,
+            random_state=seed,
+            n_jobs=1,
+        ).fit(X[:, mask], y)
+        prob = rf.oob_decision_function_[:, 1]
+        valid = ~np.isnan(prob)
+        pred = prob > 0.5
+        f_valid = valid & is_failed
+        h_valid = valid & (~is_failed)
+        if not f_valid.any() or not h_valid.any():
+            raise ValueError("RF OOB predictions must cover both classes")
+        fdr = float(pred[f_valid].mean())
+        fpr = float(pred[h_valid].mean())
+        bal_err = 1.0 - (fdr + 1.0 - fpr) / 2.0
+        val = alpha * bal_err + (1.0 - alpha) * float(mask.sum()) / d
+        cache[key] = val
+        return val
+
+    return fitness

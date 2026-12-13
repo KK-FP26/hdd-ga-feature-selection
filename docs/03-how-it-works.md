@@ -51,6 +51,14 @@ second fitness that asks the question we actually care about, "how well does Nai
 It is fast because Naive Bayes treats features independently: we precompute every drive's per-feature evidence once, and
 scoring a mask is one matrix multiplication. A test checks it gives exactly the same predictions as the real model.
 
+For RF-targeted selection, `make_rf_wrapper_fitness` instead scores masks with Random-Forest out-of-bag balanced error
+plus the same feature-count penalty. `experiments/run_rf_wrapper.py` applies the tuned `pairwise_scattered_p3` GA
+settings (pairwise replacement, scattered crossover, patience 3) to that RF fitness. It optimizes on a stratified
+two-thirds selection split and reports performance on the untouched one-third test split; it does not apply tier 2,
+whose scores are not RF-based. The search fitness uses a smaller, configurable RF (30 trees, depth 8 by default) for
+runtime, while final evaluation uses the project's 200-tree RF, so the held-out results determine whether selection
+actually helps the target model.
+
 ## Tier 1: the optimizers (`src/hddfs/optimizers/`)
 
 All four get the same budget: **100 candidates x 80 iterations** (the paper's GA settings), the same fitness, and a
