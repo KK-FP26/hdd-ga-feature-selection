@@ -291,6 +291,26 @@ versus 2.749 / 2.710 / 2.356 for all 24). Undersampling is not the cause; the se
 | extension split | one stratified 2/3 - 1/3 split, seed 0 |
 | 1,000-failure table | median fill of blanks, no power-on-hours cap, failure-day row, seeded cap at 1,000 |
 
+## 11. GA tuning and early stopping (`ga-paper-tuning` branch)
+
+To test whether the paper's 12-feature GA output could come from its unstated GA hyperparameters and stopping criterion ("stop when the fitness stops improving", up to 80 generations), `GeneticAlgorithm` was extended with optional `selection` (`uniform`, `tournament`, `rank`, `roulette`), `crossover_type` (`two_point`, `one_point`, `scattered`), `replacement` (`mu_plus_lambda`, `pairwise`, `generational`), and early stopping (`patience`, `tol`), keeping the original baseline defaults intact. Thirty configurations x 10 seeds were swept via `experiments/tune_ga_replication.py` on four datasets:
+
+- **Default 24 raw features (`results/tune_ga.json`, `standardize=True`):**
+  - Every configuration running the full 80 generations (`baseline`, `pairwise_uniform_full`, `roulette_mu_full`, `tournament_mu_full`) still collapsed to `1.00 +- 0.00` feature (`#187`, fitness `0.8106`, NB `81.97%` accuracy / `35.83%` FDR).
+  - Early stopping and pairwise replacement halted mid-descent at **8-10 features** (`patience_1`, `patience_2`: mean `6.6-7.8` features, up to 10; `pairwise_scattered_p3`: mean `6.3`, up to 10). Without tier-2 pruning, those 10-feature GA masks raised Naive Bayes to **`87.04%-87.23%` accuracy / `62.9%-63.8%` FDR** (FPR `4.0%`), matching or slightly beating the paper's 12-feature list (`86.8%`) on our data. In `pairwise_scattered_p3`, 8 of its 10 features (`#3, 4, 10, 12, 187, 189, 197, 198`) matched the paper's 12-feature GA set.
+- **24 raw features, unscaled paper-literal fitness (`results/tune_ga_rawfit.json`, `--raw-fitness`):**
+  - Full-budget configs still collapsed to `1.7-2.8` features (`#187` plus constant zero columns `#3`/`#10`; baseline NB `83.45%` / `39.75%` FDR).
+  - Early stopping / low crossover / pairwise configs stopped at **11-12 features** (`lowcr_0.4_nomut_p3`: 11 features, NB `87.23%` / `63.74%` FDR; `default_mut_lowcr`: 12 features, NB `85.45%` / `66.79%` FDR; `pairwise_onept_p3`: 11 features, NB `85.38%` / `66.95%` FDR).
+- **24 normalized features (`results/tune_ga_norm.json`) and 48 raw+normalized features (`results/tune_ga_both.json`):**
+  - Normalized values alone never exceeded `81.5%` NB accuracy / `35%` FDR even at 12 features, confirming the paper used raw values.
+  - On 48 features (`raw + normalized`), early-stopping configs averaged `9.9-14.1` features (`patience_3_tol1e-2`: 11 features, NB `87.64%` / `56.79%` FDR).
+- **Tier 2 remains the blocker for full pipeline replication:** Across all datasets and thresholds tested (`0.15`, `0.25`, `0.5`), `prune_by_significance` (eq. 11) discarded the zero-inflated error counters from the 8-12 feature GA masks and dropped NB accuracy to `~70%-73%` (except on `norm`, which stayed near `81%`), preventing reproduction of the paper's `99.01%` / `98.4%` FDR claim.
+- **No-50%-filter preprocessing comparison (`P1` 42-feature drop vs `P2` 41-feature zero-fill vs 41-feature median-fill):**
+  - On raw Backblaze Jan-Sep 2015 CSVs, keeping `>= 25` raw attributes with strict blank-row dropping yields **0 failed drives** (at most 28 raw attributes are ever non-null on one row).
+  - **P1 (`--top-k-attributes 21 --value both --missing drop`, 42 features, 566 failed + 1,500 healthy, `results/tune_ga_p1_42drop.json`):** No imputation; all-42 NB `84.13%` (`FDR 67.98%`); GA `patience_2` (12 features) reached **NB `87.75%` (`FPR 2.23%`, `FDR 61.18%`), SVM `84.21%`**, closest to the paper's GA-only pattern, though Tier 2 (`>= 0.5`) still dropped it to 1 feature (`74.13%` / `19.97%` FDR).
+  - **P2 (`--min-coverage 0.0001 --missing zero --n-failed 565`, 41 raw features, `results/tune_ga_p2_41zero.json`):** All-41 NB `76.85%` (`FDR 62.00%`); GA `pairwise_scattered_p3` (12 features) `85.94%` (`FDR 52.17%`), worse than clean 24-attribute `drives.parquet`.
+  - **41 raw features with median fill (`results/tune_ga_no50_median.json`):** All-41 NB `78.27%` (`FDR 61.36%`); GA `pairwise_scattered_p3` (12 features) `86.12%` (`FDR 52.93%`), also worse than clean 24-attribute `drives.parquet`.
+
 ## Reproduce
 
 ```bash
