@@ -845,9 +845,8 @@ def slide_extension_results(prs, n):
                    f"FDR {pct(BASE['fdr'])}. Semua mask classifier mengalahkannya pada drive uji.",
             M, 4.05, W, 0.6, TEAL, 10.5)
     bullets(slide, [
-        f"GA: mean fitness terbaik dan variansi terkecil; GWO mencapai plateau paling cepat "
-        f"({idn(C['gwo']['reached_at_iter']['mean'], 1)} iterasi vs GA {idn(C['ga']['reached_at_iter']['mean'], 1)}); "
-        f"PSO paling lambat ({idn(C['pso']['reached_at_iter']['mean'], 1)}).",
+        "Pada run full-budget: GWO mencapai plateau tercepat, GA memperoleh fitness akhir terbaik, "
+        "dan PSO memiliki plateau terpanjang sebelum perbaikan terlambat.",
         f"Pada test drive, keempat optimizer berada dalam 0,5 poin persentase pada semua metrik.",
         f"Model NB turun dari {idn(TIM['all']['nb']['model_bytes'] / 1024, 1)} KB menjadi "
         f"{idn(TIM['classifier/ga']['nb']['model_bytes'] / 1024, 1)} KB; inferensi "
@@ -864,16 +863,17 @@ def slide_scenario(prs, n):
                tone=TEAL, section="BAGIAN 02")
     bullets(slide, [
         "Data split tetap (seed 0): 1.374 drive selection, 687 drive test.",
-        "Fitness sama, anggaran sama (100 × 80 = 8.000 evaluasi), seed 0–29.",
+        "Fitness dan anggaran sama (100 × 80 = 8.000 evaluasi), tanpa penghentian dini, seed 0–29.",
         "Satu-satunya variabel yang berubah: algoritma pencarian.",
         "Metrik diukur pada test drive yang tidak pernah dilihat optimizer.",
         "Tujuannya bukan mencari pemenang, tetapi mengukur seberapa besar pengaruh optimizer.",
     ], M, 1.68, 5.5, 3.4, size=11.5)
     fit_picture(slide, FIG / "convergence.png", 6.25, 1.6, 6.5, 3.0)
     tf = _box(slide, 6.25, 4.66, 6.5, 0.26)
-    _run(tf.paragraphs[0], "Kurva konvergensi: GWO cepat, PSO lambat, GA paling stabil.", 9, MUTED, font=MONO)
-    callout(slide, "Hasil: pada test drive, perbedaan antar-optimizer < 0,5 pp. GA vs PSO p = 0,18 (tidak berbeda); "
-                   "GWO vs GA p = 0,004 (sedikit lebih buruk di akhir, tetapi konvergen ~2× lebih cepat).",
+    _run(tf.paragraphs[0], "Kurva 80 iterasi penuh: GWO tercepat, GA fitness akhir terbaik, PSO plateau terpanjang.",
+         8.3, MUTED, font=MONO)
+    callout(slide, "Run tanpa penghentian dini: GA mencapai fitness akhir terendah, GWO mencapai plateau lebih cepat, "
+                   "dan PSO menunjukkan perbaikan terlambat setelah plateau panjang.",
             M, 5.05, W, 0.9, TEAL, 10.5)
     callout(slide, "Kesimpulan: fitness menentukan, optimizer hanya memengaruhi kecepatan dan konsistensi.",
             M, 6.1, W, 0.5, TEAL, 12)
@@ -896,7 +896,8 @@ def slide_findings(prs, n):
         f"Klaim 99% tidak tereproduksi: fitness paper memilih satu fitur, FDR {pct(GA1['fdr'])}.",
         f"Fitness classifier menaikkan akurasi {pct(BASE['accuracy'])} → {pct(C['ga']['test']['nb']['accuracy']['mean'])} "
         f"dan FDR {pct(BASE['fdr'])} → {pct(C['ga']['test']['nb']['fdr']['mean'])} pada test drive.",
-        "Optimizer hampir tidak berpengaruh pada performa akhir; GWO hanya lebih cepat konvergen.",
+        "Perbandingan memakai 80 iterasi penuh tanpa patience: GWO tercepat, GA memiliki fitness akhir terbaik, "
+        "dan PSO mengalami plateau terpanjang.",
     ], M, 3.87, 7.2, 2.1, size=10.5)
     section_label(slide, "Keterbatasan", 8.1, 1.62, MUTED)
     bullets(slide, [
